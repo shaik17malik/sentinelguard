@@ -1,0 +1,33 @@
+{
+  "schema_version": "banking_synthetic_v1",
+  "seed": 42,
+  "total_rows": 50000,
+  "fraud_count": 857,
+  "fraud_rate": 0.01714,
+  "legitimate_count": 49143,
+  "columns": [
+    "transaction_id",
+    "account_id",
+    "amount",
+    "currency",
+    "timestamp",
+    "transaction_type",
+    "merchant_category",
+    "country",
+    "home_country",
+    "device_id",
+    "is_new_device",
+    "ip_identifier",
+    "device_risk_score",
+    "ip_risk_score",
+    "channel",
+    "customer_history",
+    "avg_historical_amount",
+    "hour_of_day",
+    "chargeback_label",
+    "fraud_label"
+  ],
+  "generated_at": "2026-11-22T11:01:40.635219+00:00",
+  "source": "locally_generated_synthetic",
+  "note": "All identifiers, accounts, devices, IPs and amounts are synthetic. Not real customer data."
+}

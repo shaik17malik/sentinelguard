@@ -1,0 +1,128 @@
+# SentinelGuard .gitignore
+
+# Environment & Secrets
+.env
+.env.*
+*.env.local
+!.env.example
+!.env.template
+
+# API Keys, Passwords, Certificates & Credentials
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.jks
+*.secret
+*.pwd
+*.pass
+secrets/
+secrets.*
+*.secrets.*
+credentials.json
+*credentials*.json
+*credentials*.yaml
+*credentials*.yml
+db_credentials*
+kaggle.json
+.kaggle/
+
+# Git metadata (nested repos)
+.git/
+**/.git/
+
+# Node / Frontend build & dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.next/
+.nuxt/
+out/
+
+# Python environments, bytecode & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+wheels/
+*.egg-info/
+.eggs/
+venv/
+.venv/
+env/
+ENV/
+.virtualenv/
+
+# Data - never commit real, confidential, or downloaded datasets
+# Synthetic safe datasets in data/synthetic/ are intentionally tracked
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/synthetic/.gitkeep
+
+# Models - trained synthetic model artifacts & registry are intentionally tracked
+# Exclude only temporary model artifacts
+models/*.tmp
+models/**/*.tmp
+
+# Database & SQLite WAL/SHM files
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+*.sql.gz
+*.dump
+
+# Logs & generated reports
+logs/
+*.log
+reports/*.pdf
+reports/*.csv
+!reports/.gitkeep
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.orig
+~$*
+.cache/
+tmp/
+temp/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test artifacts
+.pytest_cache/
+htmlcov/
+.coverage
+coverage.xml
+test-results/
+
+# Notebooks checkpoints
+.ipynb_checkpoints/
+
+# Docker
+docker-compose.override.yml
+
