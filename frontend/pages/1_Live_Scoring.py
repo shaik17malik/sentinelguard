@@ -7,6 +7,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import uuid
 import streamlit as st
+from components.theme import apply_theme
+
+apply_theme()
 import plotly.graph_objects as go
 from components.api_client import get_api_client
 
