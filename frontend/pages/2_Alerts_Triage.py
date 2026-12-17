@@ -11,7 +11,7 @@ import streamlit as st
 
 from components.api_client import get_api_client
 from components.theme import apply_theme
-from components.ui import page_header
+from components.ui import page_header, render_sidebar
 
 st.set_page_config(page_title="Alerts | SentinelGuard", page_icon="🚨", layout="wide")
 apply_theme()
@@ -20,6 +20,8 @@ api = get_api_client()
 if not st.session_state.get("token"):
     st.warning("Sign in from the main page to access Alerts.")
     st.stop()
+
+render_sidebar()
 
 page_header("Alerts & Incidents", "Review, assign and investigate suspicious transactions.")
 
