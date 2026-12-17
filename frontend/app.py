@@ -160,15 +160,23 @@ with trend_col:
         import pandas as pd
         import plotly.express as px
         df = pd.DataFrame(trends)
-        if {"date", "total_transactions", "high_risk_count"}.issubset(df.columns):
-            fig = px.line(df, x="date", y=["total_transactions", "high_risk_count"],
-                          markers=True, labels={"value":"Transactions","date":"Date","variable":"Series"})
-            fig.update_layout(height=300, margin=dict(l=12,r=12,t=12,b=12),
-                              paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#FFFFFF",
-                              font_color="#465160", legend_title_text="")
+        if {"date", "total", "flagged"}.issubset(df.columns):
+            fig = px.line(
+                df,
+                x="date",
+                y=["total", "flagged"],
+                markers=True,
+                labels={"value": "Transactions", "date": "Date", "variable": "Series"},
+                color_discrete_sequence=["#F47B20", "#159B82"],
+            )
+            fig.update_layout(
+                height=300, margin=dict(l=12, r=12, t=12, b=12),
+                paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#FFFFFF",
+                font_color="#465160", legend_title_text="",
+            )
             st.plotly_chart(fig, use_container_width=True)
         else:
-            st.info("Trend response does not contain the expected chart fields.")
+            st.info("Trend data is available, but the expected fields were not returned.")
     else:
         st.info("Trend data is not available yet.")
 
@@ -179,10 +187,11 @@ if alerts:
     import pandas as pd
     alert_rows = [{
         "Severity": a.get("severity", "MEDIUM"),
-        "Alert": a.get("reason", "Risk event detected"),
-        "Account": a.get("account_id", "N/A"),
-        "Risk score": a.get("risk_score", 0),
+        "Alert": a.get("title", "Risk event detected"),
+        "Transaction": a.get("transaction_id", "N/A"),
+        "Details": a.get("description", ""),
         "Status": a.get("status", "OPEN"),
+        "Created": str(a.get("created_at", ""))[:19].replace("T", " "),
     } for a in alerts]
     st.dataframe(pd.DataFrame(alert_rows), use_container_width=True, hide_index=True)
 else:
