@@ -85,6 +85,9 @@ export const fraudApi = {
   transactions(token: string, pageSize = 100) {
     return request<ApiTransaction[]>('/transactions?page=1&page_size=' + pageSize, token);
   },
+  transaction(token: string, id: string) {
+    return request<ApiTransaction>('/transactions/' + encodeURIComponent(id), token);
+  },
   modelInfo(token: string) {
     return request<Record<string, unknown>>('/model/info', token);
   },
