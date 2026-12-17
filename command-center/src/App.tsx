@@ -30,6 +30,8 @@ type AlertRecord = {
   merchant: string;
   amount: number;
   currency: string;
+  transactionRef?: string;
+  history?: Array<{ title: string; actor: string; timestamp: string }>;
   location: string;
   origin: string;
   destination: string;
@@ -189,7 +191,7 @@ function relativeTime(dateString: string): string {
 
 function mapApiAlert(item: ApiAlert): AlertRecord {
   return {
-    id: item.id, title: item.title, segment: 'Global Payments',
+    id: item.id, title: item.title, segment: 'Global Payments', transactionRef: item.transaction_id,
     started: relativeTime(item.created_at), status: statusFromApi(item.status),
     owner: item.assigned_to ? 'Assigned analyst' : 'Unassigned',
     severity: severityFromApi(item.severity), risk: severityFromApi(item.severity) === 'Critical' ? 94 : severityFromApi(item.severity) === 'High' ? 82 : 55,
@@ -297,6 +299,25 @@ function App() {
     fraudApi.health().then(ok => { if (alive) setApiHealthy(ok); });
     return () => { alive = false; };
   }, []);
+
+  useEffect(() => {
+    if (!selectedAlert || selectedAlert.isDemo || !selectedAlert.transactionRef || !apiToken) return;
+    let mounted = true;
+    fraudApi.transaction(apiToken, selectedAlert.transactionRef).then(transaction => {
+      if (!mounted) return;
+      setSelectedAlert(current => current && current.id === selectedAlert.id ? {
+        ...current,
+        customer: transaction.account_id || current.customer,
+        merchant: transaction.merchant_category || current.merchant,
+        amount: transaction.amount ?? current.amount,
+        currency: transaction.currency || current.currency,
+        location: transaction.country || current.location,
+        origin: transaction.country || current.origin,
+        risk: transaction.scoring?.risk_score ?? current.risk,
+      } : current);
+    }).catch(() => { /* the alert remains usable when transaction detail is unavailable */ });
+    return () => { mounted = false; };
+  }, [selectedAlert?.id, apiToken]);
 
   useEffect(() => {
     if (!toast) return;
@@ -429,11 +450,19 @@ function App() {
         return;
       }
     }
-    setAlerts(current => current.map(item => item.id === alert.id ? { ...item, status } : item));
+    const event = {
+      title: status === 'Card Frozen' ? 'Card freeze action recorded' : status === 'Resolved' ? 'Alert approved / resolved' : 'Escalated to analyst',
+      actor: 'Current analyst',
+      timestamp: new Date().toLocaleString(),
+    };
+    const nextOwner = status === 'Investigating' ? 'You · Fraud analyst' : alert.owner;
+    const applyAction = (item: AlertRecord): AlertRecord => item.id === alert.id
+      ? { ...item, status, owner: nextOwner, history: [event, ...(item.history || [])] }
+      : item;
+    setAlerts(current => current.map(applyAction));
     if (status === 'Resolved') setRiskAdjustment(value => value - 18);
     if (status === 'Card Frozen') setRiskAdjustment(value => value + 3);
-    if (status === 'Investigating') setAlerts(current => current.map(item => item.id === alert.id ? { ...item, owner: 'You · Fraud analyst' } : item));
-    setSelectedAlert(current => current?.id === alert.id ? { ...current, status, owner: status === 'Investigating' ? 'You · Fraud analyst' : current.owner } : current);
+    setSelectedAlert(current => current?.id === alert.id ? applyAction(current) : current);
     pushToast(status === 'Card Frozen' ? 'Card freeze action recorded in this workspace.'
       : status === 'Resolved' ? 'Alert resolved and removed from active risk.'
         : 'Alert escalated to the analyst queue.');
@@ -877,7 +906,7 @@ function InvestigationDrawer({ alert, onClose, onAction }: {
         <div className="drawer-risk-card"><div><span>Risk score contribution</span><strong>{alert.risk}<small>/100</small></strong><em>{alert.risk >= 90 ? 'Critical signal' : alert.risk >= 75 ? 'Elevated signal' : 'Moderate signal'}</em></div><div className="drawer-risk-meter"><div style={{width:alert.risk+'%'}}/></div></div>
         <div className="drawer-section"><div className="drawer-section-title">CUSTOMER &amp; PAYMENT</div><div className="detail-grid"><div><span>Customer</span><strong>{alert.customer}</strong></div><div><span>Card number</span><strong className="mono-value">{alert.card}</strong></div><div><span>Merchant</span><strong>{alert.merchant}</strong></div><div><span>Transaction value</span><strong>{alert.amount ? money(alert.amount,alert.currency) : 'Not linked'}</strong></div><div><span>Assigned owner</span><strong>{alert.owner}</strong></div><div><span>Payment segment</span><strong>{alert.segment}</strong></div></div></div>
         <div className="drawer-section"><div className="drawer-section-title">LOCATION &amp; DEVICE SIGNALS</div><div className="location-compare"><div className="location-point"><span>ORIGIN</span><strong><MapPin size={14}/>{alert.origin}</strong></div><div className="location-arrow"><ArrowUpRight size={17}/></div><div className="location-point"><span>OBSERVED ACTIVITY</span><strong><MapPin size={14}/>{alert.destination}</strong></div></div><p className="location-note">{alert.details}</p><div className="signal-chip-row"><span><Globe2 size={12}/> Location review</span><span><CreditCard size={12}/> Card masked</span><span><ShieldAlert size={12}/> Risk signal</span></div></div>
-        <div className="drawer-section"><div className="drawer-section-title">EVENT TIMELINE</div><div className="event-timeline"><div className="timeline-event"><i className="event-dot orange-event"/><div><strong>Risk signal detected</strong><span>{alert.started} · Automated monitoring</span></div></div><div className="timeline-event"><i className="event-dot blue-event"/><div><strong>Alert added to review queue</strong><span>System generated · {alert.id}</span></div></div><div className="timeline-event"><i className="event-dot teal-event"/><div><strong>Analyst review available</strong><span>Awaiting next operational action</span></div></div></div></div>
+        <div className="drawer-section"><div className="drawer-section-title">EVENT TIMELINE</div><div className="event-timeline">{(alert.history || []).map((item,index)=><div className="timeline-event" key={item.timestamp + item.title}><i className={'event-dot ' + (index===0?'orange-event':'teal-event')}/><div><strong>{item.title}</strong><span>{item.timestamp} · {item.actor}</span></div></div>)}<div className="timeline-event"><i className="event-dot orange-event"/><div><strong>Risk signal detected</strong><span>{alert.started} · Automated monitoring</span></div></div><div className="timeline-event"><i className="event-dot blue-event"/><div><strong>Alert added to review queue</strong><span>System generated · {alert.id}</span></div></div><div className="timeline-event"><i className="event-dot teal-event"/><div><strong>Analyst review available</strong><span>Awaiting next operational action</span></div></div></div></div>
         <div className="drawer-section"><div className="drawer-section-title">ANALYST NOTE</div><div className="analyst-note"><FileText size={15}/><span>Preserve the transaction context and verify the customer before marking this incident resolved.</span></div></div>
       </div>
       <div className="drawer-actions">
