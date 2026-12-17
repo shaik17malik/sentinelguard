@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import html
 import pandas as pd
 import streamlit as st
 
@@ -101,9 +102,9 @@ else:
                 if notes:
                     for note in notes:
                         if isinstance(note, dict):
-                            author = note.get("actor") or note.get("author") or "Analyst"
-                            timestamp = str(note.get("timestamp") or note.get("ts") or "")[:19].replace("T", " ")
-                            note_text = note.get("text", "")
+                            author = html.escape(str(note.get("actor") or note.get("author") or "Analyst"))
+                            timestamp = html.escape(str(note.get("timestamp") or note.get("ts") or "")[:19].replace("T", " "))
+                            note_text = html.escape(str(note.get("text", "")))
                             st.markdown(
                                 f"""
                                 <div class="sg-timeline-item">
