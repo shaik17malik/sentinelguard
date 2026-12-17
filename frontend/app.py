@@ -129,7 +129,7 @@ def render_dashboard() -> None:
                         )
                     ],
                 )
-                left, right = st.columns([0.85, 1.15], vertical_alignment="center")
+                left, right = st.columns([0.85, 1.15])
                 with left:
                     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
                 with right:
