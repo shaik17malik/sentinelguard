@@ -25,7 +25,7 @@ st.markdown("Review, prioritize, assign, and resolve suspicious activity flagged
 f1, f2, f3, f4 = st.columns([1, 1, 1, 1])
 
 with f1:
-    status_filter = st.selectbox("Status", ["ALL", "OPEN", "IN_REVIEW", "RESOLVED", "FALSE_POSITIVE", "ESCALATED"], index=0)
+    status_filter = st.selectbox("Status", ["ALL", "OPEN", "ASSIGNED", "INVESTIGATING", "RESOLVED", "CLOSED"], index=0)
 with f2:
     severity_filter = st.selectbox("Severity", ["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"], index=0)
 with f3:
@@ -51,13 +51,12 @@ else:
     for a in alerts:
         table_data.append({
             "Alert ID": (str(a.get("id") or "unknown")[:8] + "..."),
-            "Account": a.get("account_id"),
-            "Amount ($)": f"${a.get('amount', 0):,.2f}",
-            "Risk Score": a.get("risk_score"),
-            "Severity": a.get("severity"),
-            "Status": a.get("status"),
-            "Reason": a.get("reason"),
-            "Created": a.get("created_at", "")[:19].replace("T", " "),
+            "Alert": a.get("title", "Risk alert"),
+            "Transaction ID": a.get("transaction_id", "N/A"),
+            "Severity": a.get("severity", "MEDIUM"),
+            "Status": a.get("status", "OPEN"),
+            "Assigned To": a.get("assigned_to") or "Unassigned",
+            "Created": str(a.get("created_at", ""))[:19].replace("T", " "),
         })
 
     df = pd.DataFrame(table_data)
@@ -67,49 +66,60 @@ else:
     st.subheader("Alert details and actions")
 
     alert_ids = [a.get("id") for a in alerts if a.get("id")]
-    selected_id = st.selectbox("Select Alert to Inspect / Update", alert_ids, format_func=lambda x: f"Alert #{x[:8]} (Score: {next((a.get('risk_score') for a in alerts if a.get('id')==x), 'N/A')})")
+    selected_id = st.selectbox(
+        "Select an alert",
+        alert_ids,
+        format_func=lambda x: f"Alert #{x[:8]} · {next((a.get('severity', 'MEDIUM') for a in alerts if a.get('id') == x), 'N/A')}",
+    )
 
     selected_alert = next((a for a in alerts if a.get("id") == selected_id), None)
     if selected_alert:
-        c1, c2, c3 = st.columns([1.5, 1, 1])
-
+        c1, c2 = st.columns([1.4, 1])
         with c1:
-            st.markdown(f"**Account ID:** `{selected_alert.get('account_id')}`")
-            st.markdown(f"**Transaction ID:** `{selected_alert.get('transaction_id')}`")
-            st.markdown(f"**Amount:** `${selected_alert.get('amount', 0):,.2f}`")
-            st.markdown(f"**Reason:** {selected_alert.get('reason')}")
-            st.markdown(f"**Triggered Rules:** `{selected_alert.get('triggered_rules')}`")
-
+            st.markdown(f"**{selected_alert.get('title', 'Fraud risk alert')}**")
+            st.markdown(selected_alert.get("description") or "No additional description is available.")
+            st.caption(f"Linked transaction: {selected_alert.get('transaction_id', 'N/A')}")
         with c2:
-            st.markdown(f"**Current Status:** `{selected_alert.get('status')}`")
-            st.markdown(f"**Severity:** `{selected_alert.get('severity')}`")
-            st.markdown(f"**Assigned To:** `{selected_alert.get('assigned_to', 'Unassigned')}`")
-            st.markdown(f"**Created At:** {selected_alert.get('created_at')}")
+            st.markdown(f"**Severity:** {selected_alert.get('severity', 'MEDIUM')}")
+            st.markdown(f"**Current status:** {selected_alert.get('status', 'OPEN')}")
+            st.markdown(f"**Assigned to:** {selected_alert.get('assigned_to') or 'Unassigned'}")
+            st.caption(f"Created: {str(selected_alert.get('created_at', ''))[:19].replace('T', ' ')}")
 
-        with c3:
-            st.markdown("##### ⚡ Quick Update")
-            new_status = st.selectbox("Set Status", ["OPEN", "IN_REVIEW", "RESOLVED", "FALSE_POSITIVE", "ESCALATED"], index=["OPEN", "IN_REVIEW", "RESOLVED", "FALSE_POSITIVE", "ESCALATED"].index(selected_alert.get("status", "OPEN")))
-            notes = st.text_input("Analyst Note", value="")
-
-            if st.button("💾 Save Status Update", type="primary", use_container_width=True):
-                patch_res = api.patch_alert(selected_id, {"status": new_status, "notes": notes})
+        current_user = st.session_state.get("user") or {}
+        can_manage_alerts = current_user.get("role") in {"admin", "analyst"}
+        if can_manage_alerts:
+            st.divider()
+            st.markdown("##### Update alert")
+            with st.form("alert_update_form"):
+                allowed_statuses = ["OPEN", "ASSIGNED", "INVESTIGATING", "RESOLVED", "CLOSED"]
+                current_status = selected_alert.get("status", "OPEN")
+                status_index = allowed_statuses.index(current_status) if current_status in allowed_statuses else 0
+                new_status = st.selectbox("Status", allowed_statuses, index=status_index)
+                notes = st.text_area("Analyst note", placeholder="Record the reason for this status change...")
+                save_update = st.form_submit_button("Save alert update", type="primary", use_container_width=True)
+            if save_update:
+                patch_res = api.patch_alert(selected_id, {"status": new_status, "note": notes.strip()})
                 if patch_res:
-                    st.success("Alert updated successfully!")
+                    st.success("Alert update saved.")
                     st.rerun()
 
-            st.write("")
-            if st.button("📁 Escalate to Formal Investigation", use_container_width=True):
-                inv_res = api.create_investigation(selected_id, notes=f"Escalated from Alert #{selected_id[:8]}: {notes}")
+            if st.button("Create formal investigation", use_container_width=True):
+                inv_res = api.create_investigation(
+                    selected_id,
+                    notes=f"Escalated from alert #{selected_id[:8]}: {notes.strip()}",
+                )
                 if inv_res:
-                    st.success(f"Investigation #{inv_res.get('id', '')[:8]} created!")
+                    st.success(f"Investigation #{inv_res.get('id', '')[:8]} created.")
                     st.rerun()
+        else:
+            st.info("Viewer access is read-only. Ask an administrator for analyst permissions to update or escalate alerts.")
 
 st.divider()
 # Export Section
-st.subheader("Export alerts")
+st.subheader("Export transaction risk report")
 col_exp1, col_exp2 = st.columns([2, 1])
 with col_exp1:
-    exp_format = st.radio("Export Format", ["csv", "json"], horizontal=True)
+    exp_format = st.radio("Export Format", ["csv", "pdf"], horizontal=True)
 with col_exp2:
     st.write("")
     if st.button("Download Alert Export", use_container_width=True):
@@ -118,6 +128,6 @@ with col_exp2:
             st.download_button(
                 label=f"Click to Download {exp_format.upper()}",
                 data=data_bytes,
-                file_name=f"sentinelguard_alerts.{exp_format}",
-                mime="text/csv" if exp_format == "csv" else "application/json",
+                file_name=f"sentinelguard_report.{exp_format}",
+                mime="text/csv" if exp_format == "csv" else "application/pdf",
             )
