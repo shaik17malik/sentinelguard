@@ -29,7 +29,7 @@ page_header(
 )
 
 summary = api.get_analytics_summary() or {}
-days_col, export_col = st.columns([1, 1], vertical_alignment="bottom")
+days_col, export_col = st.columns([1, 1])
 with days_col:
     days = st.selectbox("Analysis period", [7, 30, 60, 90], index=1, format_func=lambda value: f"Last {value} days")
 with export_col:
