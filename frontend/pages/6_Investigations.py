@@ -18,8 +18,8 @@ if not st.session_state.get("token"):
     st.warning("Please sign in from the main page to access Investigations.")
     st.stop()
 
-st.title("🔍 Investigation Workbench & Case Management")
-st.markdown("Forensic case files, audit trail, SAR documentation, and analyst collaboration notes.")
+st.title("Investigations & Case Management")
+st.markdown("Manage case files, investigative notes, audit context, and case outcomes.")
 
 investigations = api.get_investigations()
 
