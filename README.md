@@ -46,9 +46,11 @@ Keep both terminal windows running while using the dashboard. If Windows does no
 
 ## Hosted demo
 
-**Public UI:** https://sentinelguard-demo-ui.onrender.com
+**Executive Risk Dashboard (React):** https://sentinelguard-command-center.onrender.com
 
-The hosted Streamlit frontend is deployed separately from the FastAPI backend. It uses the backend URL configured in the Render environment. Free-tier services may sleep after inactivity, so the first request can take longer while the API wakes.
+**Streamlit Analyst Dashboard:** https://sentinelguard-demo-ui.onrender.com
+
+The React command center is the primary executive / operations interface. It is deployed separately from the existing Streamlit analyst dashboard and FastAPI fraud engine. The React UI can authenticate and read live API data when the API is available; the new manual-alert creation flow and simulated streaming events remain browser-session demo state until a manual-alert backend endpoint is implemented. Free-tier services may sleep after inactivity, so the first request can take longer while the API wakes.
 
 The Register tab currently explains administrator-provisioned access. Self-service registration is not enabled by the connected API. Use the seeded demo accounts below for coursework demonstrations. This is a synthetic demonstration system; do not enter real banking or customer information.
 
