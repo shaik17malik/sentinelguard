@@ -132,6 +132,10 @@ class APIClient:
         r = self.session.get(f"{self.base}/investigations", headers=self._headers(), timeout=TIMEOUT)
         return self._handle(r)
 
+    def get_investigation(self, inv_id: str) -> Optional[Dict]:
+        r = self.session.get(f"{self.base}/investigations/{inv_id}", headers=self._headers(), timeout=TIMEOUT)
+        return self._handle(r)
+
     def create_investigation(self, alert_id: str, notes: str = "") -> Optional[Dict]:
         r = self.session.post(f"{self.base}/investigations", json={"alert_id": alert_id, "notes": notes}, headers=self._headers(), timeout=TIMEOUT)
         return self._handle(r)
