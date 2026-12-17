@@ -19,8 +19,8 @@ if not st.session_state.get("token"):
     st.warning("Please sign in from the main page to access Batch Scoring.")
     st.stop()
 
-st.title("📂 Batch Transaction File Scoring")
-st.markdown("Upload a CSV file containing transactions to perform offline/bulk fraud risk evaluation.")
+st.title("Batch Transaction Scoring")
+st.markdown("Upload a transaction CSV to evaluate multiple records and download the scored results.")
 
 uploaded_file = st.file_uploader("Select CSV File", type=["csv"])
 
