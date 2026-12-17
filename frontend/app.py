@@ -64,12 +64,7 @@ if token:
             st.session_state.pop("user", None)
             st.rerun()
         st.divider()
-        if st.button("＋ Generate demo transactions", use_container_width=True):
-            with st.spinner("Generating sample activity..."):
-                res = api.generate_demo(count=5)
-            if res:
-                st.success(f"Created {res.get('generated', 5)} demo transactions.")
-                st.rerun()
+        st.caption("Add transaction records through Live Scoring or Batch Scoring. Production demo-data generation is disabled by the backend.")
 
 # ── Public sign-in / registration entry ───────────────────────────────────────
 if not token:
@@ -83,7 +78,7 @@ if not token:
                 SECURE ACCESS PORTAL
               </div>
               <h1 style="margin:14px 0 6px;font-size:30px;">Welcome back</h1>
-              <p style="color:#778191;margin:0;">Sign in to monitor transactions and investigate fraud risks.</p>
+              <p style="color:#778191;margin:0;">Sign in to monitor transactions and investigate fraud risks.</p><p style="color:#9AA3AF;font-size:12px;margin:8px 0 0;">The hosted API may need a moment to wake after inactivity. Retry sign-in if the first request times out.</p>
             </div>
             """,
             unsafe_allow_html=True,
@@ -93,7 +88,12 @@ if not token:
             with sign_in_tab:
                 with st.form("login_form", clear_on_submit=False):
                     email = st.text_input("Work email", placeholder="name@company.com")
-                    password = st.text_input("Password", type="password", placeholder="Enter your password")
+                    show_password = st.checkbox("Show password")
+                    password = st.text_input(
+                        "Password",
+                        type="default" if show_password else "password",
+                        placeholder="Enter your password",
+                    )
                     submitted = st.form_submit_button("Sign in securely  →", type="primary", use_container_width=True)
                 if submitted:
                     login(email, password)
