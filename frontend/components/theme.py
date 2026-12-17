@@ -1,24 +1,27 @@
-"""Shared Minimal Professional theme for SentinelGuard Streamlit pages."""
+"""Shared Enterprise Banking Fraud Intelligence theme for SentinelGuard."""
 from __future__ import annotations
 
 import streamlit as st
 
 
 def apply_theme() -> None:
-    """Apply the consistent Minimal Professional banking dashboard theme."""
+    """Apply a consistent, responsive enterprise banking-security theme."""
     st.markdown(
         """
         <style>
         :root {
-            --sg-bg: #F5F7FA;
-            --sg-surface: #FFFFFF;
-            --sg-ink: #0C0B0C;
-            --sg-muted: #667085;
-            --sg-sidebar: #1C232D;
-            --sg-orange: #F97316;
+            --sg-bg: #0B1120;
+            --sg-panel: #111C30;
+            --sg-card: #17243A;
+            --sg-sidebar: #080E1A;
+            --sg-blue: #3B82F6;
             --sg-teal: #14B8A6;
-            --sg-red: #DC2626;
-            --sg-border: #E6EAF0;
+            --sg-green: #22C55E;
+            --sg-amber: #F59E0B;
+            --sg-red: #EF4444;
+            --sg-text: #E8EEF8;
+            --sg-muted: #9AAAC0;
+            --sg-border: #263750;
         }
 
         html, body, [class*="css"] {
@@ -26,35 +29,29 @@ def apply_theme() -> None:
         }
         .stApp {
             background: var(--sg-bg);
-            color: var(--sg-ink);
+            color: var(--sg-text);
         }
         [data-testid="stHeader"] {
-            background: rgba(245, 247, 250, .94);
+            background: rgba(11, 17, 32, .94);
         }
         [data-testid="stSidebar"] {
             background: var(--sg-sidebar);
-            border-right: 1px solid #303945;
+            border-right: 1px solid var(--sg-border);
         }
         [data-testid="stSidebar"] * {
-            color: #F3F4F6 !important;
+            color: #E8EEF8 !important;
         }
         [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
         [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
-            color: #AEB7C4 !important;
-        }
-        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h1,
-        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h2,
-        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h3 {
-            color: #FFFFFF !important;
+            color: #9AAAC0 !important;
         }
         [data-testid="stSidebar"] button {
-            border: 1px solid #3B4654;
+            background: #111C30;
+            border: 1px solid #263750;
             border-radius: 9px;
-            background: #252E3A;
         }
         [data-testid="stSidebar"] button:hover {
-            border-color: var(--sg-orange);
-            color: #FFFFFF;
+            border-color: var(--sg-blue);
         }
 
         .block-container {
@@ -63,45 +60,41 @@ def apply_theme() -> None:
             padding-bottom: 3rem;
         }
         h1, h2, h3, h4 {
-            color: var(--sg-ink);
+            color: #F3F6FC !important;
             letter-spacing: -.025em;
         }
-        h1 { font-size: 2rem; font-weight: 750; }
-        h2 { font-weight: 700; }
-        h3, h4 { font-weight: 650; }
+        h1 { font-size: 2rem; font-weight: 760; }
+        h2, h3, h4 { font-weight: 680; }
         p, label, [data-testid="stMarkdownContainer"] {
-            color: #344054;
+            color: #D4DEEC;
         }
         [data-testid="stCaptionContainer"] {
             color: var(--sg-muted);
         }
 
         [data-testid="stMetric"] {
-            background: var(--sg-surface);
+            background: linear-gradient(145deg, #17243A, #121E32);
             border: 1px solid var(--sg-border);
-            border-radius: 13px;
+            border-radius: 14px;
             padding: 17px 18px;
-            box-shadow: 0 2px 8px rgba(16, 24, 40, .035);
+            box-shadow: 0 5px 18px rgba(0, 0, 0, .16);
         }
         [data-testid="stMetricLabel"] {
-            color: var(--sg-muted);
+            color: #9AAAC0 !important;
             font-size: .82rem;
             font-weight: 600;
         }
         [data-testid="stMetricValue"] {
-            color: var(--sg-ink);
-            font-weight: 750;
-        }
-        [data-testid="stMetricDelta"] svg {
-            color: var(--sg-teal);
+            color: #F3F6FC !important;
+            font-weight: 760;
         }
 
         [data-testid="stVerticalBlockBorderWrapper"] > div,
         div[data-testid="stForm"],
         div[data-testid="stExpander"] {
+            background: var(--sg-panel);
             border-color: var(--sg-border) !important;
             border-radius: 13px !important;
-            background: var(--sg-surface);
         }
         .stButton > button,
         .stDownloadButton > button,
@@ -109,25 +102,27 @@ def apply_theme() -> None:
             min-height: 2.55rem;
             border-radius: 9px;
             font-weight: 650;
-            border-color: #D0D5DD;
-            transition: background .15s ease, border-color .15s ease, transform .15s ease;
+            border: 1px solid #344B6B;
+            background: #17243A;
+            color: #E8EEF8;
+            transition: all .15s ease;
         }
         .stButton > button[kind="primary"],
         [data-testid="stFormSubmitButton"] > button[kind="primary"] {
-            background: var(--sg-orange);
-            border-color: var(--sg-orange);
+            background: var(--sg-blue);
+            border-color: var(--sg-blue);
             color: #FFFFFF;
         }
         .stButton > button[kind="primary"]:hover,
         [data-testid="stFormSubmitButton"] > button[kind="primary"]:hover {
-            background: #EA580C;
-            border-color: #EA580C;
+            background: #2563EB;
+            border-color: #2563EB;
             color: #FFFFFF;
         }
         .stButton > button:hover,
         .stDownloadButton > button:hover {
-            border-color: var(--sg-orange);
-            color: #C2410C;
+            border-color: var(--sg-blue);
+            color: #FFFFFF;
         }
         [data-testid="stDataFrame"],
         [data-testid="stTable"] {
@@ -137,10 +132,8 @@ def apply_theme() -> None:
         }
         input, textarea, [data-baseweb="select"] > div {
             border-radius: 8px !important;
-        }
-        input:focus, textarea:focus {
-            border-color: var(--sg-orange) !important;
-            box-shadow: 0 0 0 1px var(--sg-orange) !important;
+            background-color: #111C30 !important;
+            color: #E8EEF8 !important;
         }
         [data-testid="stAlert"] {
             border-radius: 10px;
