@@ -18,8 +18,8 @@ if not st.session_state.get("token"):
     st.warning("Please sign in from the main page to access Alert Triage.")
     st.stop()
 
-st.title("🚨 Fraud Alert Queue & Analyst Triage")
-st.markdown("Review suspicious transactions flagged by the AI engine and rule policies.")
+st.title("Alerts & Incident Triage")
+st.markdown("Review, prioritize, assign, and resolve suspicious activity flagged by the fraud engine.")
 
 # ── Filter Bar ────────────────────────────────────────────────────────────────
 f1, f2, f3, f4 = st.columns([1, 1, 1, 1])
@@ -64,7 +64,7 @@ else:
     st.dataframe(df, use_container_width=True)
 
     st.divider()
-    st.subheader("🔍 Alert Action & Detail Inspector")
+    st.subheader("Alert details and actions")
 
     alert_ids = [a.get("id") for a in alerts if a.get("id")]
     selected_id = st.selectbox("Select Alert to Inspect / Update", alert_ids, format_func=lambda x: f"Alert #{x[:8]} (Score: {next((a.get('risk_score') for a in alerts if a.get('id')==x), 'N/A')})")
@@ -106,7 +106,7 @@ else:
 
 st.divider()
 # Export Section
-st.subheader("📥 Export Alerts")
+st.subheader("Export alerts")
 col_exp1, col_exp2 = st.columns([2, 1])
 with col_exp1:
     exp_format = st.radio("Export Format", ["csv", "json"], horizontal=True)
