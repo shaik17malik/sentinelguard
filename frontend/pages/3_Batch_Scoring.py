@@ -12,7 +12,7 @@ import streamlit as st
 
 from components.api_client import get_api_client
 from components.theme import apply_theme
-from components.ui import page_header
+from components.ui import page_header, render_sidebar
 
 st.set_page_config(page_title="Batch Scoring | SentinelGuard", page_icon="📂", layout="wide")
 apply_theme()
@@ -21,6 +21,8 @@ api = get_api_client()
 if not st.session_state.get("token"):
     st.warning("Sign in from the main page to access Batch Scoring.")
     st.stop()
+
+render_sidebar()
 
 page_header("Batch Scoring", "Upload a CSV file to score many transactions in one operation.")
 
