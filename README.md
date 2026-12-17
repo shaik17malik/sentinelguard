@@ -44,6 +44,14 @@ SentinelGuard is a local-first banking transaction fraud monitoring demo. It com
 
 Keep both terminal windows running while using the dashboard. If Windows does not recognize `python`, install Python 3.12 and enable **Add Python to PATH**, then reopen the terminal.
 
+## Hosted demo
+
+**Public UI:** https://sentinelguard-demo-ui.onrender.com
+
+The hosted Streamlit frontend is deployed separately from the FastAPI backend. It uses the backend URL configured in the Render environment. Free-tier services may sleep after inactivity, so the first request can take longer while the API wakes.
+
+The Register tab currently explains administrator-provisioned access. Self-service registration is not enabled by the connected API. Use the seeded demo accounts below for coursework demonstrations. This is a synthetic demonstration system; do not enter real banking or customer information.
+
 ## Demo accounts
 
 | Role | Email | Password |
@@ -69,7 +77,7 @@ Then restart the backend.
 - Live transaction risk scoring and explainability.
 - Alert review, status updates and investigation escalation.
 - CSV batch scoring and downloadable results.
-- Fraud trends and channel/category analytics.
+- Fraud trends and merchant-category / country analysis.
 - Model performance, feature importance and drift monitoring.
 - Investigation case notes and disposition tracking.
 
@@ -85,4 +93,4 @@ The dashboard and API run on the same computer. A trainer on another computer ca
 
 ## Development branch
 
-UI and local-configuration improvements are being prepared on `sentinelguard-ui-backend-fix`. Review and merge that branch into `main` after testing.
+UI, hosted-demo and frontend/API compatibility improvements are being prepared on `sentinelguard-ui-backend-fix`. Review and merge that branch into `main` only after end-to-end testing.
