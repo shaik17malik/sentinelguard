@@ -13,7 +13,7 @@ import streamlit as st
 
 from components.api_client import get_api_client
 from components.theme import apply_theme
-from components.ui import page_header, style_figure
+from components.ui import page_header, style_figure, render_sidebar
 
 st.set_page_config(page_title="Live Scoring | SentinelGuard", page_icon="⚡", layout="wide")
 apply_theme()
@@ -22,6 +22,8 @@ api = get_api_client()
 if not st.session_state.get("token"):
     st.warning("Sign in from the main page to access Live Scoring.")
     st.stop()
+
+render_sidebar()
 
 page_header("Live Transaction Scoring", "Enter transaction details and evaluate the fraud risk.")
 
