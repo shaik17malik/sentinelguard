@@ -392,8 +392,8 @@ function App() {
         fraudApi.transactions(session.access_token)
       ]);
       setRemoteSummary(summary);
-      if (apiAlerts.length) setAlerts(apiAlerts.map(mapApiAlert));
-      if (apiTransactions.length) setTransactions(apiTransactions.map(mapApiTransaction));
+      setAlerts(apiAlerts.map(mapApiAlert));
+      setTransactions(apiTransactions.map(mapApiTransaction));
       setRemoteMode(true);
       setApiPassword('');
       setSettingsOpen(false);
