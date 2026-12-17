@@ -105,7 +105,6 @@ if not token:
                 with st.form("login_form", clear_on_submit=False):
                     email = st.text_input("Work email", placeholder="name@company.com")
                     password = st.text_input("Password", type="password", placeholder="Enter your password")
-                    remember = st.checkbox("Keep me signed in on this device", value=False)
                     submitted = st.form_submit_button("Sign in securely  →", type="primary", use_container_width=True)
                 if submitted:
                     login(email, password)
@@ -118,15 +117,22 @@ if not token:
                 if d3.button("Viewer", use_container_width=True):
                     login("viewer@sentinelguard.demo", "Viewer@123!")
             with register_tab:
-                st.markdown("#### Create your workspace account")
-                st.caption("Account creation is currently managed by the platform administrator.")
-                st.text_input("Full name", placeholder="Your full name", disabled=True)
-                st.text_input("Work email", placeholder="you@company.com", disabled=True)
-                st.text_input("Organization", placeholder="Bank or organization", disabled=True)
-                st.selectbox("Access role", ["Fraud Analyst", "Read-only Viewer"], disabled=True)
-                st.text_input("Create password", type="password", placeholder="Password requirements", disabled=True)
-                st.button("Registration unavailable", disabled=True, use_container_width=True)
-                st.info("The connected API currently provides sign-in but does not expose an account-registration endpoint. These fields are intentionally inactive so the page does not claim to create an account when it cannot.")
+                st.markdown("#### Access to SentinelGuard")
+                st.markdown(
+                    """
+                    <div style="background:#FFF7F0;border:1px solid #F8D8BF;border-radius:12px;padding:18px 18px 15px;">
+                      <div style="font-size:14px;font-weight:700;color:#9D4D12;margin-bottom:7px;">Registration by invitation</div>
+                      <div style="font-size:13px;line-height:1.65;color:#6F5A4C;">
+                        SentinelGuard access is provisioned by the platform administrator so that
+                        analyst and viewer permissions remain controlled. Ask your project
+                        administrator to create your account, then return here to sign in.
+                      </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                st.write("")
+                st.caption("Self-service account creation is not enabled on the connected backend. The demo accounts on the Sign in tab are available for presentation testing.")
         st.markdown(
             "<div style='text-align:center;color:#9AA3AF;font-size:12px;margin-top:18px;'>Protected access · Role-based permissions · Audit-ready workflows</div>",
             unsafe_allow_html=True,
@@ -134,17 +140,6 @@ if not token:
     st.stop()
 
 # ── Authenticated executive overview ──────────────────────────────────────────
-st.markdown(
-    """
-    <div style="background:#fff;border:1px solid #E6EAF0;border-radius:13px;
-                padding:12px 18px;margin-bottom:18px;display:flex;align-items:center;
-                justify-content:space-between;gap:12px;flex-wrap:wrap;">
-      <div style="font-size:18px;font-weight:800;color:#17202D;">🛡️ Sentinel<span style="color:#F47B20">Guard</span></div>
-      <div style="font-size:12px;color:#778191;">REAL-TIME MONITORING&nbsp;&nbsp; · &nbsp;&nbsp;SECURE WORKSPACE</div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
 st.title("Risk Overview")
 st.caption("Real-time monitoring of transaction risk, suspicious activity, and fraud indicators.")
 
