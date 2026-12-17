@@ -19,11 +19,11 @@ if not st.session_state.get("token"):
     st.warning("Please sign in from the main page to access Live Scoring.")
     st.stop()
 
-st.title("⚡ Real-Time Transaction Scoring & SHAP Explainer")
-st.markdown("Submit a transaction payload to get real-time risk classification and explainable feature contributions.")
+st.title("Live Transaction Scoring")
+st.markdown("Evaluate a transaction and inspect its risk classification, model signals, and SHAP explanation.")
 
 # ── Preset Buttons ─────────────────────────────────────────────────────────────
-st.subheader("💡 Load Test Scenario Presets")
+st.subheader("Load a sample transaction")
 p1, p2, p3 = st.columns(3)
 
 if p1.button("🟢 Normal Retail Purchase", use_container_width=True):
