@@ -22,8 +22,8 @@ if not st.session_state.get("token"):
     st.warning("Please sign in from the main page to access Model Governance.")
     st.stop()
 
-st.title("🔬 ML Model Governance & Data Drift")
-st.markdown("Monitor model lineage, test-set benchmark metrics, feature importances, and distribution drift.")
+st.title("Model Governance")
+st.markdown("Review model performance, feature importance, registry comparisons, and data drift indicators.")
 
 # ── Active Model Info ──────────────────────────────────────────────────────────
 model_info = api.get_model_info()
@@ -95,7 +95,7 @@ if model_info:
 
 # ── Model Registry Benchmark Comparison ─────────────────────────────────────────
 st.divider()
-st.subheader("📚 Model Registry Comparison")
+st.subheader("Model registry comparison")
 
 project_root = Path(__file__).resolve().parents[2]
 registry_file = project_root / "models" / "model_registry.json"
@@ -127,7 +127,7 @@ else:
 
 # ── Data Drift Status ─────────────────────────────────────────────────────────
 st.divider()
-st.subheader("📡 Feature Distribution & PSI Drift Status")
+st.subheader("Feature distribution and drift status")
 
 drift = api.get_drift_status()
 if drift:
