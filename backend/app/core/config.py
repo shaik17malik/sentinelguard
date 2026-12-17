@@ -22,6 +22,8 @@ class Settings(BaseSettings):
 
     # ── App ───────────────────────────────────────────────────────────────────
     APP_ENV: str = "development"
+    APP_HOST: str = "0.0.0.0"
+    APP_PORT: int = 8000
     LOG_LEVEL: str = "INFO"
 
     # ── Database ──────────────────────────────────────────────────────────────
@@ -34,7 +36,7 @@ class Settings(BaseSettings):
 
     # ── Model ─────────────────────────────────────────────────────────────────
     MODEL_DIR: str = "models"
-    ACTIVE_MODEL_ID: str = "default_v1"
+    ACTIVE_MODEL_ID: str = "xgboost_synthetic_v1"
 
     # ── Risk thresholds ───────────────────────────────────────────────────────
     FRAUD_THRESHOLD: float = 0.5
