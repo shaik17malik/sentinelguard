@@ -38,15 +38,22 @@ if uploaded_file is not None:
             if res:
                 st.success("Batch scoring complete!")
 
-                total = res.get("total_rows", len(preview_df))
-                sc_count = res.get("scored", 0)
-                flagged = res.get("flagged_high_or_critical", 0)
+                total = res.get("row_count", len(preview_df))
+                sc_count = res.get("success_count", 0)
+                rows = res.get("results", [])
+                flagged = sum(
+                    1 for row in rows
+                    if str(row.get("risk_tier", "")).upper() in {"HIGH", "CRITICAL"}
+                )
 
                 m1, m2, m3, m4 = st.columns(4)
-                m1.metric("Total Records", f"{total:,}")
-                m2.metric("Successfully Scored", f"{sc_count:,}")
-                m3.metric("Flagged High / Critical", f"{flagged:,}")
-                m4.metric("Flagged Rate", f"{(flagged / max(sc_count, 1)) * 100:.2f}%")
+                m1.metric("Total records", f"{total:,}")
+                m2.metric("Successfully scored", f"{sc_count:,}")
+                m3.metric("High / critical", f"{flagged:,}")
+                m4.metric("Flagged rate", f"{(flagged / max(sc_count, 1)) * 100:.2f}%")
+
+                if res.get("error_count", 0):
+                    st.warning(f"{res.get('error_count')} records could not be scored. Review the errors below.")
 
                 rows = res.get("results", [])
                 if rows:
@@ -61,6 +68,11 @@ if uploaded_file is not None:
                         file_name=f"scored_{uploaded_file.name}",
                         mime="text/csv",
                     )
+
+                errors = res.get("errors", [])
+                if errors:
+                    with st.expander(f"View {len(errors)} scoring errors"):
+                        st.dataframe(pd.DataFrame([row for row in errors]), use_container_width=True, hide_index=True)
     except Exception as exc:
         st.error(f"Error parsing uploaded CSV: {exc}")
 else:
