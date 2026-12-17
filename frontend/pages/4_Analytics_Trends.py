@@ -20,8 +20,8 @@ if not st.session_state.get("token"):
     st.warning("Please sign in from the main page to access Analytics.")
     st.stop()
 
-st.title("📈 Fraud Analytics & Behavioral Trends")
-st.markdown("Monitor macro trends, channel vulnerabilities, and emerging fraud vectors.")
+st.title("Risk Analytics & Trends")
+st.markdown("Explore transaction activity, channel exposure, and emerging fraud patterns.")
 
 summary = api.get_analytics_summary()
 trends = api.get_analytics_trends(days=30)
@@ -37,7 +37,7 @@ if summary:
 st.divider()
 
 # ── Trend Chart ───────────────────────────────────────────────────────────────
-st.subheader("📅 30-Day Risk Volume & Velocity")
+st.subheader("30-day transaction and risk trends")
 if trends and len(trends) > 0:
     tdf = pd.DataFrame(trends)
     fig_trend = px.line(
@@ -53,7 +53,7 @@ else:
     st.info("No temporal trend data available yet.")
 
 # ── Patterns Breakdown ────────────────────────────────────────────────────────
-st.subheader("🎯 Fraud Vector Breakdown")
+st.subheader("Fraud pattern breakdown")
 c1, c2 = st.columns(2)
 
 with c1:
