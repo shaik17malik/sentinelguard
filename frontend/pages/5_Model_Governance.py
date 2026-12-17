@@ -11,6 +11,9 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+from components.theme import apply_theme
+
+apply_theme()
 from components.api_client import get_api_client
 
 st.set_page_config(page_title="Model Governance | SentinelGuard", page_icon="🔬", layout="wide")
@@ -95,9 +98,8 @@ if model_info:
 st.divider()
 st.subheader("📚 Model Registry Comparison")
 
-registry_file = Path("models/model_registry.json")
-if not registry_file.exists():
-    registry_file = Path("sentinelguard/models/model_registry.json")
+project_root = Path(__file__).resolve().parents[2]
+registry_file = project_root / "models" / "model_registry.json"
 
 if registry_file.exists():
     try:
