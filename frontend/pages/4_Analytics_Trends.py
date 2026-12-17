@@ -40,48 +40,66 @@ st.divider()
 st.subheader("30-day transaction and risk trends")
 if trends and len(trends) > 0:
     tdf = pd.DataFrame(trends)
-    fig_trend = px.line(
-        tdf,
-        x="date",
-        y=["total_transactions", "high_risk_count"],
-        markers=True,
-        labels={"value": "Volume", "date": "Date", "variable": "Metric"},
-        title="Transaction Volume vs High-Risk Flagged",
-    )
-    st.plotly_chart(fig_trend, use_container_width=True)
+    if {"date", "total", "flagged"}.issubset(tdf.columns):
+        fig_trend = px.line(
+            tdf,
+            x="date",
+            y=["total", "flagged"],
+            markers=True,
+            labels={"value": "Transactions", "date": "Date", "variable": "Series"},
+            title="Transaction volume and high-risk activity",
+            color_discrete_sequence=["#F47B20", "#159B82"],
+        )
+        fig_trend.update_layout(
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="#FFFFFF",
+            font_color="#465160",
+            legend_title_text="",
+        )
+        st.plotly_chart(fig_trend, use_container_width=True)
+    else:
+        st.info("Trend data is available, but the expected fields were not returned.")
 else:
     st.info("No temporal trend data available yet.")
 
-# ── Patterns Breakdown ────────────────────────────────────────────────────────
+# ── Fraud Pattern Breakdown ────────────────────────────────────────────────────
 st.subheader("Fraud pattern breakdown")
 c1, c2 = st.columns(2)
 
 with c1:
-    st.markdown("##### By Channel")
-    if patterns and "by_channel" in patterns:
-        ch_df = pd.DataFrame(patterns["by_channel"])
-        fig_ch = px.bar(
-            ch_df,
-            x="channel",
-            y="fraud_count",
-            color="channel",
-            title="Flagged Fraud Volume by Channel",
+    st.markdown("##### High-risk merchant categories")
+    merchant_rows = patterns.get("top_merchant_categories", []) if patterns else []
+    if merchant_rows:
+        merchant_df = pd.DataFrame(merchant_rows)
+        merchant_df = merchant_df.dropna(subset=["category", "count"])
+        fig_merchant = px.bar(
+            merchant_df.sort_values("count", ascending=True),
+            x="count",
+            y="category",
+            orientation="h",
+            labels={"count": "Flagged transactions", "category": "Merchant category"},
+            color_discrete_sequence=["#F47B20"],
         )
-        st.plotly_chart(fig_ch, use_container_width=True)
+        fig_merchant.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#FFFFFF", font_color="#465160")
+        st.plotly_chart(fig_merchant, use_container_width=True)
     else:
-        st.info("Channel pattern data empty.")
+        st.info("No high-risk merchant category data is available yet.")
 
 with c2:
-    st.markdown("##### By Merchant Category")
-    if patterns and "by_category" in patterns:
-        cat_df = pd.DataFrame(patterns["by_category"])
-        fig_cat = px.pie(
-            cat_df,
-            names="category",
-            values="fraud_count",
-            title="Fraud Share by Merchant Category",
-            hole=0.4,
+    st.markdown("##### High-risk transaction countries")
+    country_rows = patterns.get("top_countries", []) if patterns else []
+    if country_rows:
+        country_df = pd.DataFrame(country_rows)
+        country_df = country_df.dropna(subset=["country", "count"])
+        fig_country = px.bar(
+            country_df.sort_values("count", ascending=True),
+            x="count",
+            y="country",
+            orientation="h",
+            labels={"count": "Flagged transactions", "country": "Country"},
+            color_discrete_sequence=["#159B82"],
         )
-        st.plotly_chart(fig_cat, use_container_width=True)
+        fig_country.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#FFFFFF", font_color="#465160")
+        st.plotly_chart(fig_country, use_container_width=True)
     else:
-        st.info("Merchant category pattern data empty.")
+        st.info("No high-risk country data is available yet.")
