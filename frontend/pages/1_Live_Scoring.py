@@ -8,12 +8,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import uuid
 import streamlit as st
 from components.theme import apply_theme
-
-apply_theme()
 import plotly.graph_objects as go
 from components.api_client import get_api_client
 
 st.set_page_config(page_title="Live Scoring | SentinelGuard", page_icon="⚡", layout="wide")
+apply_theme()
 api = get_api_client()
 
 if not st.session_state.get("token"):
