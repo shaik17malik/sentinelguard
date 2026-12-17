@@ -10,11 +10,10 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 from components.theme import apply_theme
-
-apply_theme()
 from components.api_client import get_api_client
 
 st.set_page_config(page_title="Analytics & Trends | SentinelGuard", page_icon="📈", layout="wide")
+apply_theme()
 api = get_api_client()
 
 if not st.session_state.get("token"):
