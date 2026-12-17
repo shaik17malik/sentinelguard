@@ -1,0 +1,26 @@
+name: Command Center Build
+on:
+  push:
+    branches: [sentinelguard-executive-command-center]
+    paths:
+      - 'command-center/**'
+      - '.github/workflows/command-center.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'command-center/**'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: command-center
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: command-center/package.json
+      - run: npm install
+      - run: npm run build
