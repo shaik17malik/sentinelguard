@@ -131,13 +131,22 @@ st.subheader("Feature distribution and drift status")
 
 drift = api.get_drift_status()
 if drift:
-    d1, d2, d3 = st.columns(3)
-    d1.metric("Status", drift.get("status", "NORMAL"))
-    d2.metric("Features Monitored", drift.get("features_monitored", 0))
-    d3.metric("Drifted Features", drift.get("drifted_features_count", 0))
-
-    feat_drifts = drift.get("feature_psi_scores", {})
-    if feat_drifts:
-        st.dataframe(pd.DataFrame(list(feat_drifts.items()), columns=["Feature", "PSI (Population Stability Index)"]))
+    drift_status = str(drift.get("status", "unavailable")).upper()
+    if drift_status == "AVAILABLE":
+        d1, d2, d3 = st.columns(3)
+        d1.metric("Monitoring status", "Available")
+        psi = drift.get("psi_score")
+        d2.metric("Latest PSI score", f"{float(psi):.4f}" if psi is not None else "N/A")
+        checked_at = str(drift.get("checked_at") or "Not recorded")
+        d3.metric("Last checked", checked_at[:10] if checked_at != "Not recorded" else checked_at)
+        details = drift.get("details")
+        if details:
+            with st.expander("View drift report details"):
+                if isinstance(details, dict):
+                    st.json(details)
+                else:
+                    st.write(details)
+    else:
+        st.info(drift.get("message", "No drift reports are available yet. Run the drift-check workflow to generate a report."))
 else:
-    st.info("No significant distribution drift detected. Reference baseline is stable.")
+    st.info("Drift monitoring is currently unavailable. Confirm that the backend is connected.")
