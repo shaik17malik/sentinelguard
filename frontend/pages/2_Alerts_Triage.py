@@ -7,6 +7,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pandas as pd
 import streamlit as st
+from components.theme import apply_theme
+
+apply_theme()
 from components.api_client import get_api_client
 
 st.set_page_config(page_title="Alerts Triage | SentinelGuard", page_icon="🚨", layout="wide")
@@ -48,7 +51,7 @@ else:
     table_data = []
     for a in alerts:
         table_data.append({
-            "Alert ID": a.get("id")[:8] + "...",
+            "Alert ID": (str(a.get("id") or "unknown")[:8] + "..."),
             "Account": a.get("account_id"),
             "Amount ($)": f"${a.get('amount', 0):,.2f}",
             "Risk Score": a.get("risk_score"),
@@ -64,7 +67,7 @@ else:
     st.divider()
     st.subheader("🔍 Alert Action & Detail Inspector")
 
-    alert_ids = [a.get("id") for a in alerts]
+    alert_ids = [a.get("id") for a in alerts if a.get("id")]
     selected_id = st.selectbox("Select Alert to Inspect / Update", alert_ids, format_func=lambda x: f"Alert #{x[:8]} (Score: {next((a.get('risk_score') for a in alerts if a.get('id')==x), 'N/A')})")
 
     selected_alert = next((a for a in alerts if a.get("id") == selected_id), None)
