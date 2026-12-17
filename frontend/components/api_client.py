@@ -8,7 +8,7 @@ import requests
 import streamlit as st
 
 API_BASE = os.getenv("API_BASE_URL", "http://localhost:8000")
-TIMEOUT = 10
+TIMEOUT = 45
 
 
 class APIClient:
@@ -43,7 +43,7 @@ class APIClient:
 
     def connection_ok(self) -> bool:
         try:
-            r = self.session.get(f"{self.base}/health", timeout=3)
+            r = self.session.get(f"{self.base}/health", timeout=10)
             return r.ok
         except Exception:
             return False
@@ -52,8 +52,11 @@ class APIClient:
         try:
             r = self.session.post(f"{self.base}/auth/login", json={"email": email, "password": password}, timeout=TIMEOUT)
             return self._handle(r)
+        except requests.exceptions.Timeout:
+            st.error("The fraud API is taking longer than expected to wake up. Wait a moment and try signing in again.")
+            return None
         except requests.exceptions.ConnectionError:
-            st.error("Cannot connect to API. Is the backend running on port 8000?")
+            st.error("Cannot reach the fraud API. Check the backend service status and try again.")
             return None
 
     def me(self) -> Optional[Dict]:
