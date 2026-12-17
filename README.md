@@ -1,55 +1,88 @@
-# 🛡️ SentinelGuard – Real-Time Banking Fraud Intelligence & Explainable Risk Scoring
+# SentinelGuard — Banking Fraud Intelligence
 
-SentinelGuard is an enterprise fraud detection and risk intelligence platform designed for banking transactions. It combines production-grade Machine Learning (Logistic Regression, Random Forest, XGBoost), TreeSHAP feature attribution, rule-based heuristic policy engines, and a multi-page analyst workbench.
+SentinelGuard is a local-first banking transaction fraud monitoring demo. It combines a FastAPI backend, a Streamlit analyst dashboard, trained machine-learning models, rule-based risk checks and SHAP-based explanations.
 
----
+## Local setup (Windows)
 
-## 🚀 Quick Start
+**Recommended:** Python 3.12 and Git.
 
-### 1. Requirements & Setup
-Ensure dependencies are installed and the database is seeded:
+1. Clone the repository and open its folder:
+   ```bash
+   git clone https://github.com/shaik17malik/sentinelguard.git
+   cd sentinelguard
+   ```
+
+2. Create and activate a virtual environment:
+   ```bash
+   python -m venv venv
+   venv\Scripts\activate
+   ```
+
+3. Install the project dependencies:
+   ```bash
+   python -m pip install --upgrade pip
+   pip install -r requirements.txt
+   ```
+
+4. Create your local environment file (PowerShell):
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+   The default configuration uses a local SQLite database and the XGBoost model. Do not commit your personal `.env` file.
+
+5. Start the backend in Terminal 1:
+   ```bash
+   run_backend.bat
+   ```
+   The API initializes the local database and demo users on startup. API documentation: http://localhost:8000/docs
+
+6. Start the dashboard in Terminal 2:
+   ```bash
+   run_frontend.bat
+   ```
+   Open the dashboard at http://localhost:8501
+
+Keep both terminal windows running while using the dashboard. If Windows does not recognize `python`, install Python 3.12 and enable **Add Python to PATH**, then reopen the terminal.
+
+## Demo accounts
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | admin@sentinelguard.demo | Admin@123! |
+| Fraud Analyst | analyst@sentinelguard.demo | Analyst@123! |
+| Viewer | viewer@sentinelguard.demo | Viewer@123! |
+
+These are development/demo credentials only. Change or disable them before any public production deployment.
+
+## If the ML model is missing
+
+The repository includes model artifacts. If startup reports that no trained model is available, first check that the `models/` directory was downloaded completely. Only if the artifacts are missing, run:
+
 ```bash
-# Seed database & demo users
-python -m backend.app.db.init_db
-
-# Train ML models & generate registry (if not already done)
 python scripts/train_model.py
 ```
 
-### 2. Launch Services
-Open two terminal windows (or double-click the `.bat` files):
+Then restart the backend.
 
-* **Backend API (FastAPI)**:
-  ```bash
-  python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
-  # or run: run_backend.bat
-  ```
-  API Docs: `http://localhost:8000/docs`
+## Main features
 
-* **Frontend Dashboard (Streamlit)**:
-  ```bash
-  python -m streamlit run frontend/app.py --server.port 8501
-  # or run: run_frontend.bat
-  ```
-  Web UI: `http://localhost:8501`
+- Live transaction risk scoring and explainability.
+- Alert review, status updates and investigation escalation.
+- CSV batch scoring and downloadable results.
+- Fraud trends and channel/category analytics.
+- Model performance, feature importance and drift monitoring.
+- Investigation case notes and disposition tracking.
 
----
+## Local services
 
-## 🔑 Pre-Seeded Demo User Accounts
+| Component | Address |
+|---|---|
+| Streamlit dashboard | http://localhost:8501 |
+| FastAPI health check | http://localhost:8000/health |
+| FastAPI interactive docs | http://localhost:8000/docs |
 
-| Role | Email | Password | Access Capabilities |
-| :--- | :--- | :--- | :--- |
-| **Admin** | `admin@sentinelguard.demo` | `Admin@123!` | Full system admin, model management, settings |
-| **Fraud Analyst** | `analyst@sentinelguard.demo` | `Analyst@123!` | Alert triage, case investigation, manual scoring |
-| **Viewer** | `viewer@sentinelguard.demo` | `Viewer@123!` | Read-only analytics, executive KPIs |
+The dashboard and API run on the same computer. A trainer on another computer cannot access your `localhost` address; use a hosted demo or demonstrate from your own computer.
 
----
+## Development branch
 
-## 📁 System Architecture & Features
-
-* **Real-Time Scoring (`1_Live_Scoring.py`)**: Sub-100ms inference combining XGBoost probabilities with TreeSHAP waterfall explanations and heuristic risk rules.
-* **Alert Triage (`2_Alerts_Triage.py`)**: Centralized alert queue with status workflow (`OPEN`, `IN_REVIEW`, `RESOLVED`, `FALSE_POSITIVE`, `ESCALATED`) and one-click case escalation.
-* **Batch Scoring (`3_Batch_Scoring.py`)**: Bulk CSV ingestion to evaluate historical or offline transaction logs with instant downloadable reports.
-* **Analytics & Trends (`4_Analytics_Trends.py`)**: 30-day macro volume trends, channel risk distributions, and merchant category fraud shares.
-* **Model Governance & PSI Drift (`5_Model_Governance.py`)**: Confusion matrix inspection, feature importance rankings, model registry benchmarks, and feature drift tracking.
-* **Investigation Workbench (`6_Investigations.py`)**: Formal SAR filing case files, chronological analyst notes, and disposition finalization.
+UI and local-configuration improvements are being prepared on `sentinelguard-ui-backend-fix`. Review and merge that branch into `main` after testing.
