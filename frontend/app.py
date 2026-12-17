@@ -73,17 +73,6 @@ if token:
 
 # ── Public sign-in / registration entry ───────────────────────────────────────
 if not token:
-    st.markdown(
-        """
-        <div style="background:#fff;border:1px solid #E6EAF0;border-radius:16px;
-                    padding:18px 24px;margin-bottom:22px;display:flex;
-                    align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-          <div style="font-size:21px;font-weight:800;color:#17202D;">🛡️ Sentinel<span style="color:#F47B20">Guard</span></div>
-          <div style="font-size:12px;font-weight:650;letter-spacing:.08em;color:#778191;">BANKING FRAUD INTELLIGENCE PLATFORM</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
     left, center, right = st.columns([1, 1.35, 1])
     with center:
         st.markdown(
@@ -159,7 +148,7 @@ risk_col, trend_col = st.columns([1, 1.35])
 with risk_col:
     st.subheader("Risk health")
     if summary:
-        st.metric("Transactions monitored", f"{summary.get('total_transactions', 0):,}")
+        st.metric("Average risk score", f"{summary.get('avg_risk_score', 0.0):.2f}")
         st.metric("Fraud rate", f"{summary.get('fraud_rate_pct', 0.0):.2f}%")
         st.caption("Risk indicators update from the connected analytics API.")
     else:
