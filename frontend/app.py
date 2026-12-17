@@ -32,7 +32,10 @@ def login(email: str, password: str) -> None:
         result = api.login(email.strip(), password)
     if result and result.get("access_token"):
         st.session_state["token"] = result["access_token"]
-        profile = api.me() or {}
+        try:
+            profile = api.me() or {}
+        except Exception:
+            profile = {}
         st.session_state["user"] = {
             "id": result.get("user_id") or profile.get("id"),
             "email": result.get("email", email.strip()),
