@@ -1,121 +1,133 @@
-"""SentinelGuard – Alert Queue & Analyst Triage Workbench."""
+"""Alert queue and incident actions."""
 from __future__ import annotations
 
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pandas as pd
 import streamlit as st
-from components.api_client import get_api_client
 
-st.set_page_config(page_title="Alerts Triage | SentinelGuard", page_icon="🚨", layout="wide")
+from components.api_client import get_api_client
+from components.theme import apply_theme
+from components.ui import page_header, render_sidebar
+
+st.set_page_config(page_title="Alerts | SentinelGuard", page_icon="🚨", layout="wide")
+apply_theme()
 api = get_api_client()
 
 if not st.session_state.get("token"):
-    st.warning("Please sign in from the main page to access Alert Triage.")
+    st.warning("Sign in from the main page to access Alerts.")
     st.stop()
 
-st.title("🚨 Fraud Alert Queue & Analyst Triage")
-st.markdown("Review suspicious transactions flagged by the AI engine and rule policies.")
+render_sidebar()
 
-# ── Filter Bar ────────────────────────────────────────────────────────────────
-f1, f2, f3, f4 = st.columns([1, 1, 1, 1])
+page_header("Alerts & Incidents", "Review, assign and investigate suspicious transactions.")
 
-with f1:
-    status_filter = st.selectbox("Status", ["ALL", "OPEN", "IN_REVIEW", "RESOLVED", "FALSE_POSITIVE", "ESCALATED"], index=0)
-with f2:
-    severity_filter = st.selectbox("Severity", ["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"], index=0)
-with f3:
-    page_size = st.selectbox("Page Size", [10, 25, 50], index=1)
-with f4:
-    st.write("")
-    st.write("")
-    refresh = st.button("🔄 Refresh Queue", use_container_width=True)
-
-# Query alerts
-status_param = None if status_filter == "ALL" else status_filter
-sev_param = None if severity_filter == "ALL" else severity_filter
-
-alerts = api.get_alerts(page=1, page_size=page_size, status=status_param, severity=sev_param)
-
-if not alerts:
-    st.info("No alerts found matching the current filters.")
-else:
-    st.markdown(f"**Showing {len(alerts)} alerts**")
-
-    # Render summary table
-    table_data = []
-    for a in alerts:
-        table_data.append({
-            "Alert ID": a.get("id")[:8] + "...",
-            "Account": a.get("account_id"),
-            "Amount ($)": f"${a.get('amount', 0):,.2f}",
-            "Risk Score": a.get("risk_score"),
-            "Severity": a.get("severity"),
-            "Status": a.get("status"),
-            "Reason": a.get("reason"),
-            "Created": a.get("created_at", "")[:19].replace("T", " "),
-        })
-
-    df = pd.DataFrame(table_data)
-    st.dataframe(df, use_container_width=True)
-
-    st.divider()
-    st.subheader("🔍 Alert Action & Detail Inspector")
-
-    alert_ids = [a.get("id") for a in alerts]
-    selected_id = st.selectbox("Select Alert to Inspect / Update", alert_ids, format_func=lambda x: f"Alert #{x[:8]} (Score: {next((a.get('risk_score') for a in alerts if a.get('id')==x), 'N/A')})")
-
-    selected_alert = next((a for a in alerts if a.get("id") == selected_id), None)
-    if selected_alert:
-        c1, c2, c3 = st.columns([1.5, 1, 1])
-
-        with c1:
-            st.markdown(f"**Account ID:** `{selected_alert.get('account_id')}`")
-            st.markdown(f"**Transaction ID:** `{selected_alert.get('transaction_id')}`")
-            st.markdown(f"**Amount:** `${selected_alert.get('amount', 0):,.2f}`")
-            st.markdown(f"**Reason:** {selected_alert.get('reason')}")
-            st.markdown(f"**Triggered Rules:** `{selected_alert.get('triggered_rules')}`")
-
-        with c2:
-            st.markdown(f"**Current Status:** `{selected_alert.get('status')}`")
-            st.markdown(f"**Severity:** `{selected_alert.get('severity')}`")
-            st.markdown(f"**Assigned To:** `{selected_alert.get('assigned_to', 'Unassigned')}`")
-            st.markdown(f"**Created At:** {selected_alert.get('created_at')}")
-
-        with c3:
-            st.markdown("##### ⚡ Quick Update")
-            new_status = st.selectbox("Set Status", ["OPEN", "IN_REVIEW", "RESOLVED", "FALSE_POSITIVE", "ESCALATED"], index=["OPEN", "IN_REVIEW", "RESOLVED", "FALSE_POSITIVE", "ESCALATED"].index(selected_alert.get("status", "OPEN")))
-            notes = st.text_input("Analyst Note", value="")
-
-            if st.button("💾 Save Status Update", type="primary", use_container_width=True):
-                patch_res = api.patch_alert(selected_id, {"status": new_status, "notes": notes})
-                if patch_res:
-                    st.success("Alert updated successfully!")
-                    st.rerun()
-
-            st.write("")
-            if st.button("📁 Escalate to Formal Investigation", use_container_width=True):
-                inv_res = api.create_investigation(selected_id, notes=f"Escalated from Alert #{selected_id[:8]}: {notes}")
-                if inv_res:
-                    st.success(f"Investigation #{inv_res.get('id', '')[:8]} created!")
-                    st.rerun()
+all_alerts = api.get_alerts(page=1, page_size=100) or []
+critical = sum(1 for a in all_alerts if str(a.get("severity", "")).upper() == "CRITICAL")
+high = sum(1 for a in all_alerts if str(a.get("severity", "")).upper() == "HIGH")
+open_count = sum(1 for a in all_alerts if str(a.get("status", "")).upper() in {"OPEN", "ASSIGNED", "INVESTIGATING"})
+k1, k2, k3 = st.columns(3)
+k1.metric("Total alerts", len(all_alerts))
+k2.metric("Critical / high", critical + high)
+k3.metric("Open alerts", open_count)
 
 st.divider()
-# Export Section
-st.subheader("📥 Export Alerts")
-col_exp1, col_exp2 = st.columns([2, 1])
-with col_exp1:
-    exp_format = st.radio("Export Format", ["csv", "json"], horizontal=True)
-with col_exp2:
-    st.write("")
-    if st.button("Download Alert Export", use_container_width=True):
-        data_bytes = api.export_report(fmt=exp_format)
-        if data_bytes:
-            st.download_button(
-                label=f"Click to Download {exp_format.upper()}",
-                data=data_bytes,
-                file_name=f"sentinelguard_alerts.{exp_format}",
-                mime="text/csv" if exp_format == "csv" else "application/json",
-            )
+f1, f2 = st.columns(2)
+with f1:
+    status_filter = st.selectbox("Status", ["ALL", "OPEN", "ASSIGNED", "INVESTIGATING", "RESOLVED", "CLOSED"])
+with f2:
+    severity_filter = st.selectbox("Severity", ["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"])
+
+alerts = api.get_alerts(
+    page=1,
+    page_size=100,
+    status=None if status_filter == "ALL" else status_filter,
+    severity=None if severity_filter == "ALL" else severity_filter,
+) or []
+
+if alerts:
+    rows = []
+    for alert in alerts:
+        rows.append({
+            "Severity": alert.get("severity", "MEDIUM"),
+            "Alert": alert.get("title", "Risk alert"),
+            "Transaction ID": str(alert.get("transaction_id") or "N/A")[:16],
+            "Status": alert.get("status", "OPEN"),
+            "Assigned to": alert.get("assigned_to") or "Unassigned",
+            "Created": str(alert.get("created_at", ""))[:16].replace("T", " "),
+        })
+    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+
+    alert_ids = [a.get("id") for a in alerts if a.get("id")]
+    selected_id = st.selectbox(
+        "Open alert",
+        alert_ids,
+        format_func=lambda value: (
+            f"{next((a.get('severity', 'MEDIUM') for a in alerts if a.get('id') == value), 'MEDIUM')} · "
+            f"{next((a.get('title', 'Risk alert') for a in alerts if a.get('id') == value), value)[:60]}"
+        ),
+    )
+    selected = next((a for a in alerts if a.get("id") == selected_id), None)
+
+    if selected:
+        st.divider()
+        detail_col, action_col = st.columns([1.25, 1])
+        with detail_col:
+            st.subheader(selected.get("title", "Fraud risk alert"))
+            st.write(selected.get("description") or "No alert description is available.")
+            st.caption(f"Alert ID: {selected_id}")
+            st.markdown(f"**Severity:** {selected.get('severity', 'MEDIUM')}")
+            st.markdown(f"**Current status:** {selected.get('status', 'OPEN')}")
+            st.markdown(f"**Assigned to:** {selected.get('assigned_to') or 'Unassigned'}")
+            st.caption(f"Transaction ID: {selected.get('transaction_id') or 'N/A'}")
+            txn_id = selected.get("transaction_id")
+            txn = api.get_transaction(txn_id) if txn_id else None
+            if txn:
+                t1, t2, t3 = st.columns(3)
+                t1.metric("Amount", f"{txn.get('currency', 'USD')} {float(txn.get('amount') or 0):,.2f}")
+                t2.metric("Channel", txn.get("channel") or "N/A")
+                t3.metric("Country", txn.get("country") or "N/A")
+        with action_col:
+            st.subheader("Update alert")
+            user = st.session_state.get("user") or {}
+            if user.get("role") in {"admin", "analyst"}:
+                statuses = ["OPEN", "ASSIGNED", "INVESTIGATING", "RESOLVED", "CLOSED"]
+                current = selected.get("status", "OPEN")
+                index = statuses.index(current) if current in statuses else 0
+                with st.form("alert_update_form"):
+                    new_status = st.selectbox("Status", statuses, index=index)
+                    assigned_to = st.text_input("Assignee user ID", value=selected.get("assigned_to") or "")
+                    note = st.text_area("Analyst note", placeholder="Add a short note about this alert...")
+                    save = st.form_submit_button("Save update", type="primary", use_container_width=True)
+                if save:
+                    payload = {"status": new_status, "note": note.strip()}
+                    if assigned_to.strip():
+                        payload["assigned_to"] = assigned_to.strip()
+                    updated = api.patch_alert(selected_id, payload)
+                    if updated:
+                        st.success("Alert updated.")
+                        st.rerun()
+                if st.button("Create investigation", use_container_width=True):
+                    created = api.create_investigation(selected_id, notes=note.strip() if "note" in locals() else "")
+                    if created:
+                        st.success("Investigation created.")
+                        st.rerun()
+            else:
+                st.info("Viewer accounts have read-only access.")
+else:
+    st.info("No alerts match the selected filters.")
+
+st.divider()
+st.subheader("Export report")
+export_format = st.radio("Format", ["csv", "pdf"], horizontal=True)
+report = api.export_report(fmt=export_format) if st.button("Prepare report") else None
+if report:
+    st.download_button(
+        "Download report",
+        data=report,
+        file_name=f"sentinelguard_alerts.{export_format}",
+        mime="text/csv" if export_format == "csv" else "application/pdf",
+    )

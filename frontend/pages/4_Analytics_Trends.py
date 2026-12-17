@@ -1,85 +1,113 @@
-"""SentinelGuard – Analytics & Fraud Pattern Trends."""
+"""Fraud analytics and transaction trends."""
 from __future__ import annotations
 
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
 import streamlit as st
-from components.api_client import get_api_client
 
-st.set_page_config(page_title="Analytics & Trends | SentinelGuard", page_icon="📈", layout="wide")
+from components.api_client import get_api_client
+from components.theme import apply_theme
+from components.ui import page_header, style_figure, render_sidebar
+
+st.set_page_config(page_title="Analytics | SentinelGuard", page_icon="📈", layout="wide")
+apply_theme()
 api = get_api_client()
 
 if not st.session_state.get("token"):
-    st.warning("Please sign in from the main page to access Analytics.")
+    st.warning("Sign in from the main page to access Analytics.")
     st.stop()
 
-st.title("📈 Fraud Analytics & Behavioral Trends")
-st.markdown("Monitor macro trends, channel vulnerabilities, and emerging fraud vectors.")
+render_sidebar()
 
-summary = api.get_analytics_summary()
-trends = api.get_analytics_trends(days=30)
-patterns = api.get_fraud_patterns()
+page_header("Analytics & Trends", "Review transaction volumes and patterns in high-risk activity.")
 
-if summary:
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Total Transactions", f"{summary.get('total_transactions', 0):,}")
-    k2.metric("Critical / High Alerts", f"{summary.get('critical_alerts', 0) + summary.get('high_alerts', 0):,}")
-    k3.metric("Fraud Rate", f"{summary.get('fraud_rate_pct', 0.0):.2f}%")
-    k4.metric("Avg Fraud Score", f"{summary.get('avg_risk_score', 0.0):.2f}")
+period_col, export_col = st.columns([1, 2])
+with period_col:
+    days = st.selectbox("Analysis period", [7, 30, 60, 90], index=1, format_func=lambda n: f"Last {n} days")
+with export_col:
+    st.write("")
+    fmt = st.radio("Report format", ["csv", "pdf"], horizontal=True)
+    if st.button("Export report"):
+        report = api.export_report(fmt=fmt)
+        if report:
+            st.download_button(
+                "Download report",
+                data=report,
+                file_name=f"sentinelguard_analytics.{fmt}",
+                mime="text/csv" if fmt == "csv" else "application/pdf",
+            )
+
+summary = api.get_analytics_summary() or {}
+k1, k2, k3, k4 = st.columns(4)
+k1.metric("Total transactions", f"{int(summary.get('total_transactions', 0) or 0):,}")
+k2.metric("Today", f"{int(summary.get('total_today', 0) or 0):,}")
+k3.metric("High-risk transactions", f"{int(summary.get('flagged_total', 0) or 0):,}")
+k4.metric("Fraud rate", f"{float(summary.get('fraud_rate_pct', 0) or 0):.2f}%")
 
 st.divider()
-
-# ── Trend Chart ───────────────────────────────────────────────────────────────
-st.subheader("📅 30-Day Risk Volume & Velocity")
-if trends and len(trends) > 0:
-    tdf = pd.DataFrame(trends)
-    fig_trend = px.line(
-        tdf,
-        x="date",
-        y=["total_transactions", "high_risk_count"],
-        markers=True,
-        labels={"value": "Volume", "date": "Date", "variable": "Metric"},
-        title="Transaction Volume vs High-Risk Flagged",
-    )
-    st.plotly_chart(fig_trend, use_container_width=True)
+st.subheader("Transaction and risk trend")
+trends = api.get_analytics_trends(days=days) or []
+if trends:
+    df = pd.DataFrame(trends)
+    if {"date", "total", "flagged"}.issubset(df.columns):
+        fig = px.line(
+            df,
+            x="date",
+            y=["total", "flagged"],
+            markers=True,
+            color_discrete_sequence=["#F47B20", "#202A36"],
+            labels={"value": "Transactions", "date": "Date", "variable": "Series"},
+        )
+        fig.update_traces(line=dict(width=3))
+        fig = style_figure(fig, 350)
+        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    else:
+        st.info("The API did not return the expected trend fields.")
 else:
-    st.info("No temporal trend data available yet.")
+    st.caption("No trend data is available for this period yet.")
 
-# ── Patterns Breakdown ────────────────────────────────────────────────────────
-st.subheader("🎯 Fraud Vector Breakdown")
-c1, c2 = st.columns(2)
-
-with c1:
-    st.markdown("##### By Channel")
-    if patterns and "by_channel" in patterns:
-        ch_df = pd.DataFrame(patterns["by_channel"])
-        fig_ch = px.bar(
-            ch_df,
-            x="channel",
-            y="fraud_count",
-            color="channel",
-            title="Flagged Fraud Volume by Channel",
-        )
-        st.plotly_chart(fig_ch, use_container_width=True)
+st.divider()
+patterns = api.get_fraud_patterns() or {}
+left, right = st.columns(2)
+with left:
+    st.subheader("High-risk merchant categories")
+    rows = patterns.get("top_merchant_categories") or []
+    if rows:
+        df = pd.DataFrame(rows)
+        if {"category", "count"}.issubset(df.columns):
+            df["count"] = pd.to_numeric(df["count"], errors="coerce").fillna(0)
+            fig = px.bar(
+                df.sort_values("count", ascending=True),
+                x="count", y="category", orientation="h",
+                color_discrete_sequence=["#F47B20"],
+                labels={"count": "Transactions", "category": "Category"},
+            )
+            st.plotly_chart(style_figure(fig, 300), use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.info("Merchant category data is incomplete.")
     else:
-        st.info("Channel pattern data empty.")
+        st.caption("No merchant pattern data is available yet.")
 
-with c2:
-    st.markdown("##### By Merchant Category")
-    if patterns and "by_category" in patterns:
-        cat_df = pd.DataFrame(patterns["by_category"])
-        fig_cat = px.pie(
-            cat_df,
-            names="category",
-            values="fraud_count",
-            title="Fraud Share by Merchant Category",
-            hole=0.4,
-        )
-        st.plotly_chart(fig_cat, use_container_width=True)
+with right:
+    st.subheader("High-risk transaction countries")
+    rows = patterns.get("top_countries") or []
+    if rows:
+        df = pd.DataFrame(rows)
+        if {"country", "count"}.issubset(df.columns):
+            df["count"] = pd.to_numeric(df["count"], errors="coerce").fillna(0)
+            fig = px.bar(
+                df.sort_values("count", ascending=True),
+                x="count", y="country", orientation="h",
+                color_discrete_sequence=["#159B82"],
+                labels={"count": "Transactions", "country": "Country"},
+            )
+            st.plotly_chart(style_figure(fig, 300), use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.info("Country data is incomplete.")
     else:
-        st.info("Merchant category pattern data empty.")
+        st.caption("No country pattern data is available yet.")

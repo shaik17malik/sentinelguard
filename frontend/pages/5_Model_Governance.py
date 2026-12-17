@@ -1,142 +1,125 @@
-"""SentinelGuard – Model Governance, Performance & Drift Monitoring."""
+"""Model performance and drift monitoring."""
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import json
-from pathlib import Path
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
 import streamlit as st
+
 from components.api_client import get_api_client
+from components.theme import apply_theme
+from components.ui import page_header, style_figure, render_sidebar
 
 st.set_page_config(page_title="Model Governance | SentinelGuard", page_icon="🔬", layout="wide")
+apply_theme()
 api = get_api_client()
 
 if not st.session_state.get("token"):
-    st.warning("Please sign in from the main page to access Model Governance.")
+    st.warning("Sign in from the main page to access Model Governance.")
     st.stop()
 
-st.title("🔬 ML Model Governance & Data Drift")
-st.markdown("Monitor model lineage, test-set benchmark metrics, feature importances, and distribution drift.")
+render_sidebar()
 
-# ── Active Model Info ──────────────────────────────────────────────────────────
-model_info = api.get_model_info()
+page_header("Model Governance", "Review the active model, validation metrics and drift status.")
 
-if model_info:
-    m_id = model_info.get("model_id", "N/A")
-    m_type = model_info.get("model_type", "N/A")
-    thr = model_info.get("threshold", 0.5)
-    metrics = model_info.get("metrics", {})
+info = api.get_model_info()
+if info:
+    metrics = info.get("metrics") or {}
+    a, b, c, d = st.columns(4)
+    a.metric("Recall", f"{float(metrics.get('recall', 0) or 0) * 100:.1f}%")
+    b.metric("Precision", f"{float(metrics.get('precision', 0) or 0) * 100:.1f}%")
+    c.metric("F1 score", f"{float(metrics.get('f1', 0) or 0):.4f}")
+    d.metric("ROC-AUC", f"{float(metrics.get('roc_auc', 0) or 0):.3f}")
 
-    st.subheader(f"🏷️ Active Production Model: `{m_id}` ({m_type})")
+    st.subheader("Active model")
+    m1, m2, m3 = st.columns(3)
+    m1.write(f"**Model:** {info.get('model_id', 'N/A')}")
+    m2.write(f"**Type:** {info.get('model_type', 'N/A')}")
+    m3.write(f"**Threshold:** {float(info.get('threshold', 0) or 0):.3f}")
 
-    k1, k2, k3, k4, k5, k6 = st.columns(6)
-    k1.metric("Optimal Threshold", f"{thr:.3f}")
-    k2.metric("Recall (Fraud Coverage)", f"{metrics.get('recall', 0.0) * 100:.1f}%")
-    k3.metric("Precision", f"{metrics.get('precision', 0.0) * 100:.2f}%")
-    k4.metric("F1 Score", f"{metrics.get('f1', 0.0):.4f}")
-    k5.metric("ROC-AUC", f"{metrics.get('roc_auc', 0.0):.3f}")
-    k6.metric("Business Cost", f"${metrics.get('total_business_cost_usd', 0):,}")
-
-    st.divider()
-
-    # Confusion Matrix Visualization
-    col_cm, col_fi = st.columns([1, 1.4])
-
-    with col_cm:
-        st.markdown("##### 🎯 Test Set Confusion Matrix")
-        tp = metrics.get("tp", 0)
-        fp = metrics.get("fp", 0)
-        fn = metrics.get("fn", 0)
-        tn = metrics.get("tn", 0)
-
-        z = [[tn, fp], [fn, tp]]
-        x = ["Pred: Normal", "Pred: Fraud"]
-        y = ["True: Normal", "True: Fraud"]
-
-        fig_cm = px.imshow(
-            z,
-            text_auto=True,
-            x=x,
-            y=y,
-            color_continuous_scale="Blues",
-            labels=dict(x="Predicted", y="Actual", color="Transactions"),
-        )
-        fig_cm.update_layout(height=350, margin=dict(l=20, r=20, t=20, b=20))
-        st.plotly_chart(fig_cm, use_container_width=True)
-
-    with col_fi:
-        st.markdown("##### 📊 Global Feature Importance Ranking")
-        fi = model_info.get("feature_importance", {})
-        if fi:
-            fi_df = pd.DataFrame(list(fi.items()), columns=["feature", "importance"])
-            fi_df["abs_importance"] = fi_df["importance"].abs()
-            fi_df = fi_df.sort_values("abs_importance", ascending=True).tail(12)
-
-            fig_fi = px.bar(
-                fi_df,
-                x="importance",
-                y="feature",
-                orientation="h",
-                color="importance",
-                color_continuous_scale="Tealgrn",
-                labels={"importance": "Importance / Weight", "feature": "Feature"},
+    left, right = st.columns(2)
+    with left:
+        st.subheader("Confusion matrix")
+        if {"tn", "fp", "fn", "tp"}.intersection(metrics):
+            matrix = [
+                [int(metrics.get("tn", 0) or 0), int(metrics.get("fp", 0) or 0)],
+                [int(metrics.get("fn", 0) or 0), int(metrics.get("tp", 0) or 0)],
+            ]
+            fig = px.imshow(
+                matrix,
+                text_auto=True,
+                x=["Predicted normal", "Predicted fraud"],
+                y=["Actual normal", "Actual fraud"],
+                color_continuous_scale=["#F4F6F8", "#F47B20"],
             )
-            fig_fi.update_layout(height=350, margin=dict(l=20, r=20, t=20, b=20))
-            st.plotly_chart(fig_fi, use_container_width=True)
+            st.plotly_chart(style_figure(fig, 300), use_container_width=True, config={"displayModeBar": False})
         else:
-            st.info("Feature importance not available.")
+            st.caption("Confusion-matrix counts are not included in the active model metadata.")
+    with right:
+        st.subheader("Feature importance")
+        importance = info.get("feature_importance") or {}
+        if importance:
+            df = pd.DataFrame(
+                [{"Feature": k, "Importance": float(v)} for k, v in importance.items()]
+            ).sort_values("Importance", key=lambda x: x.abs(), ascending=True).tail(12)
+            fig = px.bar(
+                df,
+                x="Importance",
+                y="Feature",
+                orientation="h",
+                color_discrete_sequence=["#F47B20"],
+                labels={"Importance": "Relative importance"},
+            )
+            st.plotly_chart(style_figure(fig, max(280, len(df) * 30)), use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.caption("Feature-importance data is not available.")
+else:
+    st.warning("The model information endpoint is unavailable.")
 
-# ── Model Registry Benchmark Comparison ─────────────────────────────────────────
 st.divider()
-st.subheader("📚 Model Registry Comparison")
-
-registry_file = Path("models/model_registry.json")
-if not registry_file.exists():
-    registry_file = Path("sentinelguard/models/model_registry.json")
-
-if registry_file.exists():
+st.subheader("Model registry")
+registry_path = Path(__file__).resolve().parents[2] / "models" / "model_registry.json"
+if registry_path.exists():
     try:
-        with open(registry_file) as f:
-            reg_data = json.load(f)
-
+        with registry_path.open(encoding="utf-8") as f:
+            registry = json.load(f)
+        entries = registry if isinstance(registry, list) else registry.get("models", [])
         rows = []
-        for entry in reg_data:
-            m = entry.get("metrics", {})
+        for entry in entries:
+            m = entry.get("metrics") or {}
             rows.append({
-                "Model ID": entry.get("model_id"),
-                "Type": entry.get("model_type"),
-                "Optimal Thr": round(entry.get("threshold", 0.0), 3),
-                "Recall (%)": round(m.get("recall", 0.0) * 100, 1),
-                "Precision (%)": round(m.get("precision", 0.0) * 100, 2),
-                "F1 Score": round(m.get("f1", 0.0), 4),
-                "ROC-AUC": round(m.get("roc_auc", 0.0), 3),
-                "PR-AUC": round(m.get("pr_auc", 0.0), 4),
-                "Total Cost ($)": f"${m.get('total_business_cost_usd', 0):,}",
+                "Model": entry.get("model_id", "N/A"),
+                "Type": entry.get("model_type", "N/A"),
+                "Recall": round(float(m.get("recall", 0) or 0) * 100, 1),
+                "Precision": round(float(m.get("precision", 0) or 0) * 100, 1),
+                "F1": round(float(m.get("f1", 0) or 0), 4),
+                "ROC-AUC": round(float(m.get("roc_auc", 0) or 0), 3),
             })
-        st.dataframe(pd.DataFrame(rows), use_container_width=True)
+        if rows:
+            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        else:
+            st.caption("The model registry has no entries.")
     except Exception as exc:
-        st.warning(f"Unable to read registry: {exc}")
+        st.warning(f"Could not read model registry: {exc}")
 else:
-    st.info("Registry file not found on disk.")
+    st.caption("The model registry file is not included in this deployment.")
 
-# ── Data Drift Status ─────────────────────────────────────────────────────────
 st.divider()
-st.subheader("📡 Feature Distribution & PSI Drift Status")
-
+st.subheader("Data drift status")
 drift = api.get_drift_status()
-if drift:
-    d1, d2, d3 = st.columns(3)
-    d1.metric("Status", drift.get("status", "NORMAL"))
-    d2.metric("Features Monitored", drift.get("features_monitored", 0))
-    d3.metric("Drifted Features", drift.get("drifted_features_count", 0))
-
-    feat_drifts = drift.get("feature_psi_scores", {})
-    if feat_drifts:
-        st.dataframe(pd.DataFrame(list(feat_drifts.items()), columns=["Feature", "PSI (Population Stability Index)"]))
+if drift and str(drift.get("status", "")).lower() == "available":
+    d1, d2 = st.columns(2)
+    d1.metric("Population Stability Index", f"{float(drift.get('psi_score') or 0):.4f}")
+    d2.write(f"**Last checked:** {str(drift.get('checked_at') or 'Not recorded')[:19]}")
+    if drift.get("details"):
+        with st.expander("View drift details"):
+            st.json(drift["details"])
+elif drift:
+    st.info(drift.get("message") or "No drift report has been generated yet.")
 else:
-    st.info("No significant distribution drift detected. Reference baseline is stable.")
+    st.caption("Drift status is not available from the backend.")

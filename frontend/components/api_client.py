@@ -1,4 +1,4 @@
-"""SentinelGuard – API client for Streamlit frontend."""
+"""SentinelGuard API client for the Streamlit frontend."""
 from __future__ import annotations
 
 import os
@@ -8,12 +8,12 @@ import requests
 import streamlit as st
 
 API_BASE = os.getenv("API_BASE_URL", "http://localhost:8000")
-TIMEOUT = 10
+TIMEOUT = 45
 
 
 class APIClient:
     def __init__(self):
-        self.base = API_BASE
+        self.base = API_BASE.rstrip("/")
         self.session = requests.Session()
 
     def _headers(self) -> Dict:
@@ -24,10 +24,10 @@ class APIClient:
         if r.status_code == 401:
             st.session_state.pop("token", None)
             st.session_state.pop("user", None)
-            st.warning("Session expired. Please log in again.")
+            st.warning("Your session has expired. Please sign in again.")
             st.rerun()
         if r.status_code == 403:
-            st.error("Permission denied.")
+            st.error("You do not have permission to perform this action.")
             return None
         if not r.ok:
             try:
@@ -43,17 +43,33 @@ class APIClient:
 
     def connection_ok(self) -> bool:
         try:
-            r = self.session.get(f"{self.base}/health", timeout=3)
-            return r.ok
-        except Exception:
+            return self.session.get(f"{self.base}/health", timeout=8).ok
+        except requests.exceptions.RequestException:
             return False
 
     def login(self, email: str, password: str) -> Optional[Dict]:
+        """Authenticate without treating invalid credentials as an expired session."""
         try:
-            r = self.session.post(f"{self.base}/auth/login", json={"email": email, "password": password}, timeout=TIMEOUT)
+            r = self.session.post(
+                f"{self.base}/auth/login",
+                json={"email": email, "password": password},
+                timeout=TIMEOUT,
+            )
+            if r.status_code == 401:
+                st.error("The email address or password is incorrect.")
+                return None
+            if r.status_code == 422:
+                st.error("Please check the email and password fields.")
+                return None
             return self._handle(r)
+        except requests.exceptions.Timeout:
+            st.error("The fraud API took too long to respond. Try again in a moment.")
+            return None
         except requests.exceptions.ConnectionError:
-            st.error("Cannot connect to API. Is the backend running on port 8000?")
+            st.error("Cannot reach the fraud API. Check that the backend service is running.")
+            return None
+        except requests.exceptions.RequestException as exc:
+            st.error(f"Sign-in could not be completed: {exc}")
             return None
 
     def me(self) -> Optional[Dict]:
@@ -132,6 +148,10 @@ class APIClient:
         r = self.session.get(f"{self.base}/investigations", headers=self._headers(), timeout=TIMEOUT)
         return self._handle(r)
 
+    def get_investigation(self, inv_id: str) -> Optional[Dict]:
+        r = self.session.get(f"{self.base}/investigations/{inv_id}", headers=self._headers(), timeout=TIMEOUT)
+        return self._handle(r)
+
     def create_investigation(self, alert_id: str, notes: str = "") -> Optional[Dict]:
         r = self.session.post(f"{self.base}/investigations", json={"alert_id": alert_id, "notes": notes}, headers=self._headers(), timeout=TIMEOUT)
         return self._handle(r)
@@ -145,7 +165,10 @@ class APIClient:
         return self._handle(r)
 
     def generate_demo(self, count=5) -> Optional[Dict]:
-        r = self.session.post(f"{self.base}/demo/generate", params={"count": count}, headers=self._headers(), timeout=30)
+        r = self.session.post(
+            f"{self.base}/demo/generate", params={"count": count},
+            headers=self._headers(), timeout=30,
+        )
         return self._handle(r)
 
 
