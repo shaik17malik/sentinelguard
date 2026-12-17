@@ -74,11 +74,29 @@ else:
 
     selected_alert = next((a for a in alerts if a.get("id") == selected_id), None)
     if selected_alert:
+        txn_id = selected_alert.get("transaction_id")
+        transaction = api.get_transaction(txn_id) if txn_id else None
+
         c1, c2 = st.columns([1.4, 1])
         with c1:
             st.markdown(f"**{selected_alert.get('title', 'Fraud risk alert')}**")
             st.markdown(selected_alert.get("description") or "No additional description is available.")
-            st.caption(f"Linked transaction: {selected_alert.get('transaction_id', 'N/A')}")
+            st.caption(f"Linked transaction record: {txn_id or 'N/A'}")
+            if transaction:
+                t1, t2, t3 = st.columns(3)
+                t1.metric("Account", transaction.get("account_id", "N/A"))
+                t2.metric(
+                    "Amount",
+                    f"{transaction.get('currency', 'USD')} {float(transaction.get('amount') or 0):,.2f}",
+                )
+                t3.metric("Country", transaction.get("country") or "N/A")
+                st.caption(
+                    f"Transaction type: {transaction.get('transaction_type') or 'N/A'} · "
+                    f"Channel: {transaction.get('channel') or 'N/A'} · "
+                    f"Merchant: {transaction.get('merchant_category') or 'N/A'}"
+                )
+            else:
+                st.caption("Linked transaction details are not currently available.")
         with c2:
             st.markdown(f"**Severity:** {selected_alert.get('severity', 'MEDIUM')}")
             st.markdown(f"**Current status:** {selected_alert.get('status', 'OPEN')}")
@@ -122,7 +140,7 @@ with col_exp1:
     exp_format = st.radio("Export Format", ["csv", "pdf"], horizontal=True)
 with col_exp2:
     st.write("")
-    if st.button("Download Alert Export", use_container_width=True):
+    if st.button("Prepare report download", use_container_width=True):
         data_bytes = api.export_report(fmt=exp_format)
         if data_bytes:
             st.download_button(
