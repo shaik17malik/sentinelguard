@@ -16,6 +16,7 @@ import { apiErrorMessage, fraudApi, type ApiAlert, type ApiSummary, type ApiTran
 type Severity = 'Critical' | 'High' | 'Medium';
 type AlertStatus = 'Monitoring' | 'Investigating' | 'Pending Review' | 'Resolved' | 'Card Frozen';
 type PageKey = 'Overview' | 'Transactions' | 'Fraud Detection' | 'Investigations' | 'Customers' | 'Merchants' | 'Rules & Models' | 'Alerts' | 'Reports' | 'Compliance' | 'Admin Panel' | 'Profile';
+type AccessRole = 'admin' | 'analyst' | 'viewer';
 type AlertRecord = {
   id: string;
   title: string;
@@ -153,6 +154,12 @@ const navItems: Array<{ label: PageKey; icon: typeof LayoutDashboard }> = [
   { label: 'Profile', icon: Users }
 ];
 
+const rolePageAccess: Record<AccessRole, PageKey[]> = {
+  admin: ['Overview', 'Transactions', 'Fraud Detection', 'Investigations', 'Customers', 'Merchants', 'Rules & Models', 'Alerts', 'Reports', 'Compliance', 'Admin Panel', 'Profile'],
+  analyst: ['Overview', 'Transactions', 'Fraud Detection', 'Investigations', 'Customers', 'Merchants', 'Alerts', 'Reports', 'Compliance', 'Profile'],
+  viewer: ['Overview', 'Transactions', 'Fraud Detection', 'Alerts', 'Reports', 'Compliance', 'Profile']
+};
+
 const initialRules = [
   { name: 'High-risk BIN range', description: 'Flag cards issued from monitored BIN ranges.', enabled: true, severity: 'High', hits: '1,284' },
   { name: 'Unusual transaction velocity', description: 'Detect rapid payment attempts above customer baseline.', enabled: true, severity: 'High', hits: '842' },
@@ -285,6 +292,9 @@ function App() {
   const [apiToken, setApiToken] = useState(() => sessionStorage.getItem('sg-token') || '');
   const [apiEmail, setApiEmail] = useState(() => sessionStorage.getItem('sg-email') || '');
   const [apiRole, setApiRole] = useState(() => sessionStorage.getItem('sg-role') || '');
+  const accessRole: AccessRole = (['admin', 'analyst', 'viewer'].includes(apiRole) ? apiRole : 'viewer') as AccessRole;
+  const isAdmin = accessRole === 'admin';
+  const canOperate = accessRole === 'admin' || accessRole === 'analyst';
   const [profileName, setProfileName] = useState(() => sessionStorage.getItem('sg-name') || 'SentinelGuard User');
   const [apiPassword, setApiPassword] = useState('');
   const [apiBusy, setApiBusy] = useState(false);
@@ -296,6 +306,10 @@ function App() {
   const activeAlertCount = alerts.filter(a => !['Resolved', 'Card Frozen'].includes(a.status)).length;
   const criticalCount = alerts.filter(a => a.severity === 'Critical' && a.status !== 'Resolved').length;
   const riskScore = Math.max(720, 1258 + riskAdjustment + alerts.filter(a => a.status === 'Card Frozen').length * 4);
+
+  useEffect(() => {
+    if (!rolePageAccess[accessRole].includes(page)) setPage('Overview');
+  }, [accessRole, page]);
 
   useEffect(() => {
     let alive = true;
@@ -451,6 +465,14 @@ function App() {
   }
 
   async function updateAlertStatus(alert: AlertRecord, status: AlertStatus) {
+    if (accessRole === 'viewer') {
+      pushToast('Viewer accounts have read-only access.');
+      return;
+    }
+    if (accessRole === 'analyst' && status === 'Card Frozen') {
+      pushToast('Only administrators can freeze cards.');
+      return;
+    }
     if (!alert.isDemo && apiToken) {
       try {
         await fraudApi.updateAlert(apiToken, alert.id, {
@@ -481,6 +503,10 @@ function App() {
   }
 
   async function createAlert() {
+    if (!canOperate) {
+      pushToast('Your role cannot create alerts.');
+      return;
+    }
     if (!form.title.trim()) {
       pushToast('Add an alert title before submitting.');
       return;
@@ -558,14 +584,17 @@ function App() {
       <button className="collapse-control" onClick={() => setCollapsed(!collapsed)} title={collapsed ? 'Show panel' : 'Hide panel'}>
         {collapsed ? <PanelLeftOpen size={16} /> : <><PanelLeftClose size={16} /><span>Hide Panel</span></>}
       </button>
-      <div className="nav-section-label">{!collapsed && 'WORKSPACE'}</div>
+      <div className="nav-section-label">{!collapsed && (isAdmin ? 'ADMIN WORKSPACE' : accessRole === 'analyst' ? 'ANALYST WORKSPACE' : 'READ-ONLY WORKSPACE')}</div>
       <nav className="main-nav" aria-label="Main navigation">
-        {navItems.filter(item => item.label !== 'Admin Panel' || apiRole === 'admin').map(item => {
+        {navItems.filter(item => rolePageAccess[accessRole].includes(item.label)).map(item => {
           const Icon = item.icon;
+          const itemLabel = item.label === 'Overview'
+            ? (isAdmin ? 'Executive Dashboard' : accessRole === 'analyst' ? 'Analyst Workbench' : 'Monitoring Dashboard')
+            : item.label;
           return <button key={item.label} className={'nav-item ' + (page === item.label ? 'active' : '')}
-            onClick={() => setPage(item.label)} title={collapsed ? item.label : undefined}>
+            onClick={() => setPage(item.label)} title={collapsed ? itemLabel : undefined}>
             <Icon size={18} strokeWidth={1.85} />
-            {!collapsed && <span>{item.label}</span>}
+            {!collapsed && <span>{itemLabel}</span>}
             {!collapsed && item.label === 'Alerts' && <b className="nav-count">{activeAlertCount}</b>}
             {collapsed && item.label === 'Alerts' && <i className="nav-dot" />}
           </button>;
@@ -598,9 +627,13 @@ function App() {
         </div>
         <div className="topbar-right">
           <label className="global-search"><Search size={16} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search alerts, customers, IDs..." /><kbd>⌘ K</kbd></label>
-          <button className={'live-pill ' + (liveFeed ? 'live-on' : 'live-off')} onClick={() => setLiveFeed(!liveFeed)} title="Toggle 15-second simulated transaction feed">
-            <span className="pulse-dot" />{liveFeed ? 'Live Feed: ON' : 'Live Feed: OFF'}
-          </button>
+          {isAdmin
+            ? <button className={'live-pill ' + (liveFeed ? 'live-on' : 'live-off')} onClick={() => setLiveFeed(!liveFeed)} title="Toggle 15-second simulated transaction feed">
+                <span className="pulse-dot" />{liveFeed ? 'Live Feed: ON' : 'Live Feed: OFF'}
+              </button>
+            : <span className={'live-pill ' + (liveFeed ? 'live-on' : 'live-off')} title="Live transaction feed status">
+                <span className="pulse-dot" />{liveFeed ? 'Live Feed: ON' : 'Live Feed: OFF'}
+              </span>}
           <div className="top-action-wrap">
             <button className="icon-button" onClick={() => { setExportOpen(!exportOpen); setNotificationsOpen(false); }} aria-label="Export data"><Download size={17} /></button>
             {exportOpen && <div className="floating-menu export-menu"><strong>Export current view</strong><button onClick={() => exportRows('csv')}> <FileText size={15} /> Download CSV</button><button onClick={() => exportRows('json')}><FileText size={15} /> Download JSON</button></div>}
@@ -615,15 +648,15 @@ function App() {
               </button>) : <p className="menu-empty">No priority notifications.</p>}
             </div>}
           </div>
-          <button className="icon-button" onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Settings"><Settings size={17} /></button>
+          {isAdmin && <button className="icon-button" onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Admin settings"><Settings size={17} /></button>}
           <button className="icon-button logout-topbar-button" onClick={disconnectApi} aria-label="Log out" title="Log out"><LogOut size={17} /></button>
-          <button className="create-button" onClick={() => setCreateOpen(true)}><Plus size={16} />Create Alert</button>
+          {canOperate && <button className="create-button" onClick={() => setCreateOpen(true)}><Plus size={16} />Create Alert</button>}
         </div>
       </header>
 
       <div className="workspace">
         {page === 'Overview' && <OverviewPage
-          alerts={pageAlerts} riskScore={riskScore} metricTotal={metricTotal}
+          role={accessRole} alerts={pageAlerts} riskScore={riskScore} metricTotal={metricTotal}
           metricFlagged={metricFlagged} metricBlocked={metricBlocked} metricExposure={metricExposure}
           currency={currency} chartData={chartData} comparePeriods={comparePeriods}
           setComparePeriods={setComparePeriods} visibleLines={visibleLines} setVisibleLines={setVisibleLines}
@@ -634,20 +667,20 @@ function App() {
           setShowFilters={setShowFilters} severityFilter={severityFilter}
           setSeverityFilter={setSeverityFilter} onSelect={setSelectedAlert} />}
         {page === 'Transactions' && <TransactionsPage transactions={pageTransactions} currency={currency} />}
-        {page === 'Fraud Detection' && <FraudDetectionPage riskScore={riskScore} alerts={alerts} rules={rules} setRules={setRules} />}
+        {page === 'Fraud Detection' && <FraudDetectionPage riskScore={riskScore} alerts={alerts} rules={rules} setRules={setRules} editable={isAdmin} />}
         {page === 'Investigations' && <InvestigationsPage alerts={alerts} onSelect={setSelectedAlert} />}
         {page === 'Customers' && <CustomersPage alerts={alerts} />}
         {page === 'Merchants' && <MerchantsPage />}
         {page === 'Rules & Models' && <RulesPage rules={rules} setRules={setRules} apiToken={apiToken} pushToast={pushToast} />}
         {page === 'Reports' && <ReportsPage alerts={alerts} transactions={transactions} onExport={exportRows} />}
         {page === 'Compliance' && <CompliancePage />}
-        {page === 'Profile' && <ProfilePage name={profileName} email={apiEmail} role={apiRole} connected={remoteMode} onAdminLogin={() => { window.location.href = '/?admin=login'; }} onLogout={disconnectApi} />}
+        {page === 'Profile' && <ProfilePage name={profileName} email={apiEmail} role={apiRole} connected={remoteMode} onLogout={disconnectApi} />}
         {page === 'Admin Panel' && apiRole === 'admin' && <AdminPage apiHealthy={apiHealthy} remoteMode={remoteMode} liveFeed={liveFeed} setLiveFeed={setLiveFeed} onSettings={() => setSettingsOpen(true)} />}
       </div>
       <footer className="page-footer"><span>© 2026 Sentinel Guard · Banking Fraud Intelligence</span><span><span className="footer-dot" /> {remoteMode ? 'Connected to fraud API' : 'Synthetic demonstration data'} · Use synthetic data only</span></footer>
     </main>
 
-    {selectedAlert && <InvestigationDrawer alert={selectedAlert} onClose={() => setSelectedAlert(null)} onAction={updateAlertStatus} />}
+    {selectedAlert && <InvestigationDrawer alert={selectedAlert} role={accessRole} onClose={() => setSelectedAlert(null)} onAction={updateAlertStatus} />}
     {createOpen && <CreateAlertModal form={form} setForm={setForm} onClose={() => setCreateOpen(false)} onSubmit={createAlert} />}
     {settingsOpen && <SettingsModal email={apiEmail} setEmail={setApiEmail} password={apiPassword} setPassword={setApiPassword}
       connected={remoteMode} busy={apiBusy} error={apiError} onConnect={connectApi} onDisconnect={disconnectApi}
@@ -663,7 +696,7 @@ function PageHeading({ eyebrow = 'FRAUD OPERATIONS', title, subtitle, right }: {
 }
 
 function OverviewPage(props: {
-  alerts: AlertRecord[]; riskScore: number; metricTotal: number; metricFlagged: number; metricBlocked: number;
+  role: AccessRole; alerts: AlertRecord[]; riskScore: number; metricTotal: number; metricFlagged: number; metricBlocked: number;
   metricExposure: number; currency: string; chartData: typeof chartSeed; comparePeriods: boolean;
   setComparePeriods: (value: boolean) => void;
   visibleLines: { suspicious: boolean; blocked: boolean; reviews: boolean; previous: boolean };
@@ -673,7 +706,24 @@ function OverviewPage(props: {
   onSelect: (alert: AlertRecord) => void; onViewAll: () => void;
 }) {
   return <>
-    <PageHeading title="Risk Overview" subtitle="Real-time monitoring of transaction risk and fraud indications." right={<span className="updated-label"><Activity size={14} /> Updated just now</span>} />
+    <PageHeading
+      eyebrow={props.role === 'admin' ? 'ADMINISTRATION / RISK CONTROL' : props.role === 'analyst' ? 'ANALYST / OPERATIONS' : 'VIEWER / MONITORING'}
+      title={props.role === 'admin' ? 'Executive Risk Dashboard' : props.role === 'analyst' ? 'Analyst Workbench' : 'Monitoring Dashboard'}
+      subtitle={props.role === 'admin'
+        ? 'Full operational visibility across fraud risk, platform activity and control performance.'
+        : props.role === 'analyst'
+          ? 'Prioritise suspicious transactions, review alerts and manage investigation work.'
+          : 'Read-only overview of transaction activity, fraud signals and operational outcomes.'}
+      right={<span className="updated-label"><Activity size={14} /> Updated just now</span>}
+    />
+    <div className={'role-access-banner role-access-' + props.role}>
+      <strong>{props.role === 'admin' ? 'Administrator access' : props.role === 'analyst' ? 'Analyst access' : 'Viewer access'}</strong>
+      <span>{props.role === 'admin'
+        ? 'Full access to fraud operations, rule configuration, workspace settings and administration.'
+        : props.role === 'analyst'
+          ? 'Operational access to review cases, update alert outcomes and prepare reports. Platform settings remain restricted.'
+          : 'Read-only access to dashboards, transactions, alerts and reports. Changes and configuration are disabled.'}</span>
+    </div>
     <div className="metric-grid">
       <MetricCard label="Transactions monitored" value={props.metricTotal.toLocaleString()} change="+12.8%" icon={<WalletCards size={18} />} tone="tone-blue" hint="vs previous period" />
       <MetricCard label="Suspicious activity" value={props.metricFlagged.toLocaleString()} change="+5.2%" icon={<ShieldAlert size={18} />} tone="tone-orange" hint="flagged for review" />
@@ -762,7 +812,7 @@ function AlertsTable({ alerts, onSelect }: { alerts: AlertRecord[]; onSelect: (a
       <td className="time-cell">{alert.started}</td>
       <td><StatusTag status={alert.status} /></td>
       <td><span className="owner-cell"><span className="owner-avatar">{alert.owner.split(' ').map(x => x[0]).slice(0, 2).join('')}</span>{alert.owner}</span></td>
-      <td><button className="row-action" onClick={event => { event.stopPropagation(); onSelect(alert); }}>Investigate <ArrowUpRight size={12} /></button></td>
+      <td><button className="row-action" onClick={event => { event.stopPropagation(); onSelect(alert); }}>View details <ArrowUpRight size={12} /></button></td>
     </tr>) : <tr><td colSpan={7}><EmptyState title="No matching alerts" copy="Change the filters or search terms to see more incidents." /></td></tr>}
   </tbody></table></div>;
 }
@@ -805,8 +855,8 @@ function TransactionsPage({ transactions, currency }: { transactions: Transactio
   </>;
 }
 
-function FraudDetectionPage({ riskScore, alerts, rules, setRules }: {
-  riskScore: number; alerts: AlertRecord[]; rules: typeof initialRules; setRules: React.Dispatch<React.SetStateAction<typeof initialRules>>;
+function FraudDetectionPage({ riskScore, alerts, rules, setRules, editable }: {
+  riskScore: number; alerts: AlertRecord[]; rules: typeof initialRules; setRules: React.Dispatch<React.SetStateAction<typeof initialRules>>; editable: boolean;
 }) {
   const highRisk = alerts.filter(a => a.risk >= 80);
   return <><PageHeading eyebrow="INTELLIGENCE / DETECTION" title="Fraud Detection" subtitle="Understand the signals, rules and risk patterns driving the operational queue." />
@@ -819,7 +869,9 @@ function FraudDetectionPage({ riskScore, alerts, rules, setRules }: {
       <div className="signal-list">{[['High-risk BIN range','71%','orange'],['Unusual transaction velocity','26%','amber'],['Geo-location mismatch','14%','amber'],['Merchant anomaly score','13%','teal'],['New device surge','6%','muted']].map(([label,value,tone]) => <div className="signal-row" key={label}><div className="signal-row-title"><strong>{label}</strong><span>{value} impact</span></div><div className="progress-track"><div className={'progress-fill bar-' + tone} style={{ width: value }} /></div></div>)}</div>
     </section>
     <section className="panel page-table-panel"><div className="panel-heading"><div><h2>Detection controls</h2><p>Toggle individual rules for this demonstration workspace.</p></div><span className="subtle-count">Local demo controls</span></div>
-      <div className="rule-list">{rules.map((rule,index) => <div className="rule-row" key={rule.name}><div className="rule-symbol"><ShieldAlert size={16} /></div><div className="rule-copy"><strong>{rule.name}</strong><span>{rule.description}</span></div><span className="rule-hit">{rule.hits} hits</span><button className={'switch ' + (rule.enabled ? 'on' : '')} aria-label={'Toggle ' + rule.name} onClick={() => setRules(current => current.map((r,i) => i === index ? { ...r, enabled: !r.enabled } : r))}><i /></button></div>)}</div>
+      <div className="rule-list">{rules.map((rule,index) => <div className="rule-row" key={rule.name}><div className="rule-symbol"><ShieldAlert size={16} /></div><div className="rule-copy"><strong>{rule.name}</strong><span>{rule.description}</span></div><span className="rule-hit">{rule.hits} hits</span>{editable
+        ? <button className={'switch ' + (rule.enabled ? 'on' : '')} aria-label={'Toggle ' + rule.name} onClick={() => setRules(current => current.map((r,i) => i === index ? { ...r, enabled: !r.enabled } : r))}><i /></button>
+        : <span className="subtle-count">Admin managed</span>}</div>)}</div>
     </section>
   </>;
 }
@@ -934,12 +986,12 @@ function AdminLoginPage() {
   return <main className="admin-login-shell"><section className="admin-login-card"><div className="admin-login-brand"><span><Shield size={23}/></span><div><strong>Sentinel Guard</strong><small>SECURE ACCOUNT ACCESS</small></div></div><div className="login-role-tabs" role="tablist" aria-label="Choose account role"><button type="button" role="tab" aria-selected={selectedRole==='admin'} className={selectedRole==='admin'?'active':''} onClick={()=>{setSelectedRole('admin');setError('');}}><Shield size={15}/>Admin</button><button type="button" role="tab" aria-selected={selectedRole==='analyst'} className={selectedRole==='analyst'?'active':''} onClick={()=>{setSelectedRole('analyst');setError('');}}><Search size={15}/>Analyst</button><button type="button" role="tab" aria-selected={selectedRole==='viewer'} className={selectedRole==='viewer'?'active':''} onClick={()=>{setSelectedRole('viewer');setError('');}}><Activity size={15}/>Viewer</button></div><div className="admin-login-heading"><span>WELCOME TO SENTINELGUARD</span><h1>Sign in to your account</h1><p>Admin, Analyst and Viewer users can sign in using their assigned account credentials.</p></div><form onSubmit={signIn} className="admin-login-form"><label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username" required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" placeholder="Enter your password" required/></label>{error&&<div className="api-error"><AlertTriangle size={14}/>{error}</div>}<button className="create-button admin-login-submit" disabled={busy}>{busy?'Signing in…':'Sign in to SentinelGuard'}</button></form><div className="admin-login-note"><LockKeyhole size={14}/> Access is verified by the SentinelGuard backend. Your dashboard access is determined by your assigned account role.</div><a className="admin-back-link" href="/">← Back to Command Center</a></section></main>;
 }
 
-function ProfilePage({name,email,role,connected,onAdminLogin,onLogout}:{name:string;email:string;role:string;connected:boolean;onAdminLogin:()=>void;onLogout:()=>void}) {
-  return <><PageHeading eyebrow="ACCOUNT / PROFILE" title="My Profile" subtitle="Account identity, access role and session controls."/><section className="panel profile-panel"><div className="profile-hero"><div className="profile-avatar-large">{role==='admin'?'AD':'SG'}</div><div><h2>{name || 'SentinelGuard User'}</h2><p>{email || 'Not signed in'}</p><span className="profile-role-pill">{role ? role.toUpperCase() : 'DEMO WORKSPACE'}</span></div></div><div className="profile-details"><div><span>Account email</span><strong>{email || 'Not connected'}</strong></div><div><span>Access role</span><strong>{role ? role.toUpperCase() : 'DEMO'}</strong></div><div><span>API session</span><strong>{connected ? 'Connected' : 'Not authenticated'}</strong></div><div><span>Workspace</span><strong>SentinelGuard Command Center</strong></div></div><div className="profile-actions">{role==='admin' ? <button className="danger-outline" onClick={onLogout}>Log out</button> : <button className="create-button" onClick={onAdminLogin}>Admin sign in</button>}</div></section></>;
+function ProfilePage({name,email,role,connected,onLogout}:{name:string;email:string;role:string;connected:boolean;onLogout:()=>void}) {
+  return <><PageHeading eyebrow="ACCOUNT / PROFILE" title="My Profile" subtitle="Account identity, access role and session controls."/><section className="panel profile-panel"><div className="profile-hero"><div className="profile-avatar-large">{role==='admin'?'AD':'SG'}</div><div><h2>{name || 'SentinelGuard User'}</h2><p>{email || 'Not signed in'}</p><span className="profile-role-pill">{role ? role.toUpperCase() : 'DEMO WORKSPACE'}</span></div></div><div className="profile-details"><div><span>Account email</span><strong>{email || 'Not connected'}</strong></div><div><span>Access role</span><strong>{role ? role.toUpperCase() : 'DEMO'}</strong></div><div><span>API session</span><strong>{connected ? 'Connected' : 'Not authenticated'}</strong></div><div><span>Workspace</span><strong>SentinelGuard Command Center</strong></div></div><div className="profile-actions"><button className="danger-outline" onClick={onLogout}>Log out</button></div></section></>;
 }
 
-function InvestigationDrawer({ alert, onClose, onAction }: {
-  alert: AlertRecord; onClose: () => void; onAction: (alert: AlertRecord, status: AlertStatus) => void;
+function InvestigationDrawer({ alert, role, onClose, onAction }: {
+  alert: AlertRecord; role: AccessRole; onClose: () => void; onAction: (alert: AlertRecord, status: AlertStatus) => void;
 }) {
   return <div className="drawer-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
     <aside className="case-drawer">
@@ -954,15 +1006,16 @@ function InvestigationDrawer({ alert, onClose, onAction }: {
         <div className="drawer-section"><div className="drawer-section-title">EVENT TIMELINE</div><div className="event-timeline">{(alert.history || []).map((item,index)=><div className="timeline-event" key={item.timestamp + item.title}><i className={'event-dot ' + (index===0?'orange-event':'teal-event')}/><div><strong>{item.title}</strong><span>{item.timestamp} · {item.actor}</span></div></div>)}<div className="timeline-event"><i className="event-dot orange-event"/><div><strong>Risk signal detected</strong><span>{alert.started} · Automated monitoring</span></div></div><div className="timeline-event"><i className="event-dot blue-event"/><div><strong>Alert added to review queue</strong><span>System generated · {alert.id}</span></div></div><div className="timeline-event"><i className="event-dot teal-event"/><div><strong>Analyst review available</strong><span>Awaiting next operational action</span></div></div></div></div>
         <div className="drawer-section"><div className="drawer-section-title">ANALYST NOTE</div><div className="analyst-note"><FileText size={15}/><span>Preserve the transaction context and verify the customer before marking this incident resolved.</span></div></div>
       </div>
-      <div className="drawer-actions">
+      {role !== 'viewer' && <div className="drawer-actions">
         <div className="drawer-actions-label">CASE ACTIONS</div>
         <div className="drawer-action-grid">
-          <button className="freeze-action" disabled={alert.status==='Card Frozen'||alert.status==='Resolved'} onClick={()=>onAction(alert,'Card Frozen')}><LockKeyhole size={15}/>Freeze Card</button>
+          {role === 'admin' && <button className="freeze-action" disabled={alert.status==='Card Frozen'||alert.status==='Resolved'} onClick={()=>onAction(alert,'Card Frozen')}><LockKeyhole size={15}/>Freeze Card</button>}
           <button className="resolve-action" disabled={alert.status==='Resolved'} onClick={()=>onAction(alert,'Resolved')}><CheckCircle2 size={15}/>Approve / Resolve</button>
           <button className="escalate-action" disabled={alert.status==='Investigating'||alert.status==='Resolved'} onClick={()=>onAction(alert,'Investigating')}><ArrowUpRight size={15}/>Escalate to Analyst</button>
         </div>
-        <small>Actions on demo records are stored in this browser session. Connected records use the fraud API.</small>
-      </div>
+        <small>{role === 'admin' ? 'Administrator actions: card control, case resolution and escalation.' : 'Analyst actions: case resolution and escalation. Card controls are administrator-only.'}</small>
+      </div>}
+      {role === 'viewer' && <div className="drawer-actions"><div className="drawer-actions-label">READ-ONLY VIEW</div><small>This account can inspect case details but cannot change alert status or take operational action.</small></div>}
     </aside>
   </div>;
 }
