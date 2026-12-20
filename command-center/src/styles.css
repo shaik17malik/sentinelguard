@@ -538,3 +538,12 @@ button:disabled{opacity:.46;cursor:not-allowed}
 .login-role-tabs button.active{background:#fff;border-color:#f2d5c1;color:#df681d;box-shadow:0 2px 7px rgba(31,45,59,.06)}
 .login-role-tabs button:focus-visible{outline:3px solid rgba(232,120,45,.25);outline-offset:2px}
 @media(max-width:420px){.login-role-tabs{gap:4px}.login-role-tabs button{font-size:10px;gap:4px}.login-role-tabs button svg{width:13px;height:13px}}
+
+
+/* Role-specific dashboard identity */
+.role-access-banner{display:flex;align-items:flex-start;gap:12px;margin:-6px 0 20px;padding:13px 16px;border:1px solid #e8edf1;border-radius:10px;background:#f8fafc;color:#5f6d7b;font-size:11px;line-height:1.55}
+.role-access-banner strong{flex:0 0 auto;color:#273746;font-size:11px}
+.role-access-admin{border-left:3px solid #e87932}
+.role-access-analyst{border-left:3px solid #2f83b8}
+.role-access-viewer{border-left:3px solid #7d8b99}
+@media(max-width:580px){.role-access-banner{display:flex;flex-direction:column;gap:4px;margin-bottom:15px}}
