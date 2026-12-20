@@ -546,7 +546,7 @@ function App() {
   const navLabel = page;
   const activeNotifications = alerts.filter(a => a.severity === 'Critical' && a.status !== 'Resolved').slice(0, 3);
 
-  if (window.location.pathname === '/admin/login') return <AdminLoginPage />;
+  if (window.location.pathname === '/admin/login' || window.location.search.includes('admin=login') || window.location.hash === '#/admin/login') return <AdminLoginPage />;
 
   return <div className={'app-shell ' + (collapsed ? 'sidebar-collapsed' : '')}>
     <aside className="sidebar">
@@ -639,7 +639,7 @@ function App() {
         {page === 'Rules & Models' && <RulesPage rules={rules} setRules={setRules} apiToken={apiToken} pushToast={pushToast} />}
         {page === 'Reports' && <ReportsPage alerts={alerts} transactions={transactions} onExport={exportRows} />}
         {page === 'Compliance' && <CompliancePage />}
-        {page === 'Profile' && <ProfilePage name={profileName} email={apiEmail} role={apiRole} connected={remoteMode} onAdminLogin={() => { window.location.href = '/admin/login'; }} onLogout={disconnectApi} />}
+        {page === 'Profile' && <ProfilePage name={profileName} email={apiEmail} role={apiRole} connected={remoteMode} onAdminLogin={() => { window.location.href = '/?admin=login'; }} onLogout={disconnectApi} />}
         {page === 'Admin Panel' && apiRole === 'admin' && <AdminPage apiHealthy={apiHealthy} remoteMode={remoteMode} liveFeed={liveFeed} setLiveFeed={setLiveFeed} onSettings={() => setSettingsOpen(true)} />}
       </div>
       <footer className="page-footer"><span>© 2026 Sentinel Guard · Banking Fraud Intelligence</span><span><span className="footer-dot" /> {remoteMode ? 'Connected to fraud API' : 'Synthetic demonstration data'} · Use synthetic data only</span></footer>
