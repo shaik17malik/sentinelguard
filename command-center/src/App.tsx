@@ -15,7 +15,7 @@ import { apiErrorMessage, fraudApi, type ApiAlert, type ApiSummary, type ApiTran
 
 type Severity = 'Critical' | 'High' | 'Medium';
 type AlertStatus = 'Monitoring' | 'Investigating' | 'Pending Review' | 'Resolved' | 'Card Frozen';
-type PageKey = 'Overview' | 'Transactions' | 'Fraud Detection' | 'Investigations' | 'Customers' | 'Merchants' | 'Rules & Models' | 'Alerts' | 'Reports' | 'Compliance' | 'Admin Panel';
+type PageKey = 'Overview' | 'Transactions' | 'Fraud Detection' | 'Investigations' | 'Customers' | 'Merchants' | 'Rules & Models' | 'Alerts' | 'Reports' | 'Compliance' | 'Admin Panel' | 'Profile';
 type AlertRecord = {
   id: string;
   title: string;
@@ -149,7 +149,8 @@ const navItems: Array<{ label: PageKey; icon: typeof LayoutDashboard }> = [
   { label: 'Alerts', icon: Bell },
   { label: 'Reports', icon: FileText },
   { label: 'Compliance', icon: ShieldCheck },
-  { label: 'Admin Panel', icon: Settings }
+  { label: 'Admin Panel', icon: Settings },
+  { label: 'Profile', icon: Users }
 ];
 
 const initialRules = [
@@ -283,6 +284,8 @@ function App() {
   const [apiHealthy, setApiHealthy] = useState(false);
   const [apiToken, setApiToken] = useState(() => sessionStorage.getItem('sg-token') || '');
   const [apiEmail, setApiEmail] = useState(() => sessionStorage.getItem('sg-email') || '');
+  const [apiRole, setApiRole] = useState(() => sessionStorage.getItem('sg-role') || '');
+  const [profileName, setProfileName] = useState(() => sessionStorage.getItem('sg-name') || 'SentinelGuard User');
   const [apiPassword, setApiPassword] = useState('');
   const [apiBusy, setApiBusy] = useState(false);
   const [apiError, setApiError] = useState('');
@@ -403,10 +406,15 @@ function App() {
     try {
       if (!apiEmail.trim() || !apiPassword) throw new Error('Enter your API account email and password.');
       const session = await fraudApi.login(apiEmail.trim(), apiPassword);
+      if (session.role.toLowerCase() !== 'admin') throw new Error('This sign-in page is for Admin accounts. Use an admin account to continue.');
+      sessionStorage.setItem('sg-role', session.role.toLowerCase());
+      sessionStorage.setItem('sg-name', session.email.split('@')[0]);
       sessionStorage.setItem('sg-token', session.access_token);
       sessionStorage.setItem('sg-email', session.email);
       setApiToken(session.access_token);
       setApiEmail(session.email);
+      setApiRole(session.role.toLowerCase());
+      setProfileName(session.email.split('@')[0]);
       const [summary, apiAlerts, apiTransactions] = await Promise.all([
         fraudApi.summary(session.access_token),
         fraudApi.alerts(session.access_token),
@@ -429,6 +437,10 @@ function App() {
   function disconnectApi() {
     sessionStorage.removeItem('sg-token');
     sessionStorage.removeItem('sg-email');
+    sessionStorage.removeItem('sg-role');
+    sessionStorage.removeItem('sg-name');
+    setApiRole('');
+    setProfileName('SentinelGuard User');
     setApiToken('');
     setRemoteMode(false);
     setRemoteSummary(null);
@@ -534,6 +546,8 @@ function App() {
   const navLabel = page;
   const activeNotifications = alerts.filter(a => a.severity === 'Critical' && a.status !== 'Resolved').slice(0, 3);
 
+  if (window.location.pathname === '/admin/login') return <AdminLoginPage />;
+
   return <div className={'app-shell ' + (collapsed ? 'sidebar-collapsed' : '')}>
     <aside className="sidebar">
       <div className="brand-row">
@@ -545,7 +559,7 @@ function App() {
       </button>
       <div className="nav-section-label">{!collapsed && 'WORKSPACE'}</div>
       <nav className="main-nav" aria-label="Main navigation">
-        {navItems.map(item => {
+        {navItems.filter(item => item.label !== 'Admin Panel' || apiRole === 'admin').map(item => {
           const Icon = item.icon;
           return <button key={item.label} className={'nav-item ' + (page === item.label ? 'active' : '')}
             onClick={() => setPage(item.label)} title={collapsed ? item.label : undefined}>
@@ -558,11 +572,11 @@ function App() {
       </nav>
       {!collapsed && <div className="sidebar-bottom">
         <div className="sidebar-status"><span className="pulse-dot" />{liveFeed ? 'Live monitoring active' : 'Feed paused'}</div>
-        <div className="sidebar-profile">
-          <div className="avatar avatar-orange">SG</div>
-          <div className="profile-copy"><strong>{apiEmail ? apiEmail.split('@')[0] : 'Risk Operations'}</strong><small>{remoteMode ? 'Connected workspace' : 'Demo workspace'}</small></div>
-          <button className="icon-button mini" onClick={() => setSettingsOpen(true)} aria-label="Account settings"><MoreHorizontal size={17} /></button>
-        </div>
+        <button className="sidebar-profile profile-open" onClick={() => setPage('Profile')} title="Open profile">
+          <div className="avatar avatar-orange">{apiRole === 'admin' ? 'AD' : 'SG'}</div>
+          <div className="profile-copy"><strong>{apiEmail ? apiEmail.split('@')[0] : 'Risk Operations'}</strong><small>{apiRole ? apiRole.toUpperCase() : 'Demo workspace'}</small></div>
+          <MoreHorizontal size={17} />
+        </button>
         <div className="sidebar-footnote">SENTINEL GUARD <span>v1.0.0</span></div>
       </div>}
     </aside>
@@ -625,7 +639,8 @@ function App() {
         {page === 'Rules & Models' && <RulesPage rules={rules} setRules={setRules} apiToken={apiToken} pushToast={pushToast} />}
         {page === 'Reports' && <ReportsPage alerts={alerts} transactions={transactions} onExport={exportRows} />}
         {page === 'Compliance' && <CompliancePage />}
-        {page === 'Admin Panel' && <AdminPage apiHealthy={apiHealthy} remoteMode={remoteMode} liveFeed={liveFeed} setLiveFeed={setLiveFeed} onSettings={() => setSettingsOpen(true)} />}
+        {page === 'Profile' && <ProfilePage name={profileName} email={apiEmail} role={apiRole} connected={remoteMode} onAdminLogin={() => { window.location.href = '/admin/login'; }} onLogout={disconnectApi} />}
+        {page === 'Admin Panel' && apiRole === 'admin' && <AdminPage apiHealthy={apiHealthy} remoteMode={remoteMode} liveFeed={liveFeed} setLiveFeed={setLiveFeed} onSettings={() => setSettingsOpen(true)} />}
       </div>
       <footer className="page-footer"><span>© 2026 Sentinel Guard · Banking Fraud Intelligence</span><span><span className="footer-dot" /> {remoteMode ? 'Connected to fraud API' : 'Synthetic demonstration data'} · Use synthetic data only</span></footer>
     </main>
@@ -891,6 +906,32 @@ function AdminPage({ apiHealthy, remoteMode, liveFeed, setLiveFeed, onSettings }
     <div className="admin-status-grid"><div className="panel admin-status-card"><span className="admin-status-icon"><Activity size={18}/></span><span className="admin-status-label">Fraud API health</span><strong>{apiHealthy ? 'Reachable' : 'Not connected'}</strong><small>{apiHealthy ? 'Health endpoint responded successfully.' : 'API may be sleeping or unavailable.'}</small><i className={apiHealthy?'good':''}/></div><div className="panel admin-status-card"><span className="admin-status-icon"><ShieldCheck size={18}/></span><span className="admin-status-label">Data mode</span><strong>{remoteMode ? 'Connected API' : 'Synthetic demo'}</strong><small>{remoteMode ? 'Authenticated API data is loaded.' : 'Local browser state powers the demo.'}</small></div><div className="panel admin-status-card"><span className="admin-status-icon"><Zap size={18}/></span><span className="admin-status-label">Live event simulator</span><strong>{liveFeed ? 'Running' : 'Paused'}</strong><small>Simulated event interval: 15 seconds.</small></div></div>
     <section className="panel admin-controls"><div className="panel-heading"><div><h2>Workspace controls</h2><p>Manage the current browser session.</p></div></div><div className="admin-control-row"><div><strong>Live transaction simulation</strong><span>Inject a demo transaction every 15 seconds. High-risk events add a local alert.</span></div><button className={'switch '+(liveFeed?'on':'')} onClick={()=>setLiveFeed(!liveFeed)} aria-label="Toggle live simulator"><i/></button></div><div className="admin-control-row"><div><strong>API connection</strong><span>Authenticate against the existing SentinelGuard FastAPI backend.</span></div><button className="outline-button" onClick={onSettings}><Settings size={14}/>Configure API</button></div><div className="admin-control-row"><div><strong>Data handling</strong><span>Use synthetic customer and transaction data for project demonstrations only.</span></div><span className="safe-chip"><ShieldCheck size={13}/>Synthetic data only</span></div></section>
   </>;
+}
+
+
+function AdminLoginPage() {
+  const [email, setEmail] = useState('admin@sentinelguard.demo');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function signIn(event: React.FormEvent) {
+    event.preventDefault(); setBusy(true); setError('');
+    try {
+      const session = await fraudApi.login(email.trim(), password);
+      if (session.role.toLowerCase() !== 'admin') throw new Error('This account does not have Admin access.');
+      sessionStorage.setItem('sg-token', session.access_token);
+      sessionStorage.setItem('sg-email', session.email);
+      sessionStorage.setItem('sg-role', session.role.toLowerCase());
+      sessionStorage.setItem('sg-name', session.email.split('@')[0]);
+      window.location.href = '/';
+    } catch (e) { setError(apiErrorMessage(e)); }
+    finally { setBusy(false); }
+  }
+  return <main className="admin-login-shell"><section className="admin-login-card"><div className="admin-login-brand"><span><Shield size={23}/></span><div><strong>Sentinel Guard</strong><small>ADMINISTRATOR ACCESS</small></div></div><div className="admin-login-heading"><span>SECURE WORKSPACE</span><h1>Admin sign in</h1><p>Sign in with your administrator account to open the control dashboard.</p></div><form onSubmit={signIn} className="admin-login-form"><label>Admin email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username" required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" placeholder="Enter admin password" required/></label>{error&&<div className="api-error"><AlertTriangle size={14}/>{error}</div>}<button className="create-button admin-login-submit" disabled={busy}>{busy?'Signing in…':'Sign in to Admin Dashboard'}</button></form><div className="admin-login-note"><LockKeyhole size={14}/> Access is verified by the SentinelGuard backend. Only Admin role accounts can enter.</div><a className="admin-back-link" href="/">← Back to Command Center</a></section></main>;
+}
+
+function ProfilePage({name,email,role,connected,onAdminLogin,onLogout}:{name:string;email:string;role:string;connected:boolean;onAdminLogin:()=>void;onLogout:()=>void}) {
+  return <><PageHeading eyebrow="ACCOUNT / PROFILE" title="My Profile" subtitle="Account identity, access role and session controls."/><section className="panel profile-panel"><div className="profile-hero"><div className="profile-avatar-large">{role==='admin'?'AD':'SG'}</div><div><h2>{name || 'SentinelGuard User'}</h2><p>{email || 'Not signed in'}</p><span className="profile-role-pill">{role ? role.toUpperCase() : 'DEMO WORKSPACE'}</span></div></div><div className="profile-details"><div><span>Account email</span><strong>{email || 'Not connected'}</strong></div><div><span>Access role</span><strong>{role ? role.toUpperCase() : 'DEMO'}</strong></div><div><span>API session</span><strong>{connected ? 'Connected' : 'Not authenticated'}</strong></div><div><span>Workspace</span><strong>SentinelGuard Command Center</strong></div></div><div className="profile-actions">{role==='admin' ? <button className="danger-outline" onClick={onLogout}>Log out</button> : <button className="create-button" onClick={onAdminLogin}>Admin sign in</button>}</div></section></>;
 }
 
 function InvestigationDrawer({ alert, onClose, onAction }: {
