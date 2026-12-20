@@ -406,7 +406,7 @@ function App() {
     try {
       if (!apiEmail.trim() || !apiPassword) throw new Error('Enter your API account email and password.');
       const session = await fraudApi.login(apiEmail.trim(), apiPassword);
-      if (session.role.toLowerCase() !== 'admin') throw new Error('This sign-in page is for Admin accounts. Use an admin account to continue.');
+      if (!['admin','analyst','viewer'].includes(session.role.toLowerCase())) throw new Error('Your account role is not supported.');
       sessionStorage.setItem('sg-role', session.role.toLowerCase());
       sessionStorage.setItem('sg-name', session.email.split('@')[0]);
       sessionStorage.setItem('sg-token', session.access_token);
@@ -547,6 +547,7 @@ function App() {
   const activeNotifications = alerts.filter(a => a.severity === 'Critical' && a.status !== 'Resolved').slice(0, 3);
 
   if (window.location.pathname === '/admin/login' || window.location.search.includes('admin=login') || window.location.hash === '#/admin/login') return <AdminLoginPage />;
+  if (!apiToken) return <AdminLoginPage />;
 
   return <div className={'app-shell ' + (collapsed ? 'sidebar-collapsed' : '')}>
     <aside className="sidebar">
@@ -910,7 +911,7 @@ function AdminPage({ apiHealthy, remoteMode, liveFeed, setLiveFeed, onSettings }
 
 
 function AdminLoginPage() {
-  const [email, setEmail] = useState('admin@sentinelguard.demo');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -918,7 +919,7 @@ function AdminLoginPage() {
     event.preventDefault(); setBusy(true); setError('');
     try {
       const session = await fraudApi.login(email.trim(), password);
-      if (session.role.toLowerCase() !== 'admin') throw new Error('This account does not have Admin access.');
+      if (!['admin','analyst','viewer'].includes(session.role.toLowerCase())) throw new Error('This account role is not supported.');
       sessionStorage.setItem('sg-token', session.access_token);
       sessionStorage.setItem('sg-email', session.email);
       sessionStorage.setItem('sg-role', session.role.toLowerCase());
@@ -927,7 +928,7 @@ function AdminLoginPage() {
     } catch (e) { setError(apiErrorMessage(e)); }
     finally { setBusy(false); }
   }
-  return <main className="admin-login-shell"><section className="admin-login-card"><div className="admin-login-brand"><span><Shield size={23}/></span><div><strong>Sentinel Guard</strong><small>ADMINISTRATOR ACCESS</small></div></div><div className="admin-login-heading"><span>SECURE WORKSPACE</span><h1>Admin sign in</h1><p>Sign in with your administrator account to open the control dashboard.</p></div><form onSubmit={signIn} className="admin-login-form"><label>Admin email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username" required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" placeholder="Enter admin password" required/></label>{error&&<div className="api-error"><AlertTriangle size={14}/>{error}</div>}<button className="create-button admin-login-submit" disabled={busy}>{busy?'Signing in…':'Sign in to Admin Dashboard'}</button></form><div className="admin-login-note"><LockKeyhole size={14}/> Access is verified by the SentinelGuard backend. Only Admin role accounts can enter.</div><a className="admin-back-link" href="/">← Back to Command Center</a></section></main>;
+  return <main className="admin-login-shell"><section className="admin-login-card"><div className="admin-login-brand"><span><Shield size={23}/></span><div><strong>Sentinel Guard</strong><small>SECURE ACCOUNT ACCESS</small></div></div><div className="admin-login-heading"><span>WELCOME TO SENTINELGUARD</span><h1>Sign in to your account</h1><p>Admin, Analyst and Viewer users can sign in using their assigned account credentials.</p></div><form onSubmit={signIn} className="admin-login-form"><label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username" required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" placeholder="Enter your password" required/></label>{error&&<div className="api-error"><AlertTriangle size={14}/>{error}</div>}<button className="create-button admin-login-submit" disabled={busy}>{busy?'Signing in…':'Sign in to SentinelGuard'}</button></form><div className="admin-login-note"><LockKeyhole size={14}/> Access is verified by the SentinelGuard backend. Your dashboard access is determined by your assigned account role.</div><a className="admin-back-link" href="/">← Back to Command Center</a></section></main>;
 }
 
 function ProfilePage({name,email,role,connected,onAdminLogin,onLogout}:{name:string;email:string;role:string;connected:boolean;onAdminLogin:()=>void;onLogout:()=>void}) {
