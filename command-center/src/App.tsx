@@ -3,7 +3,7 @@ import {
   Activity, AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, Bell,
   Building2, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft,
   ChevronRight, CircleAlert, Clock3, CreditCard, Download, ExternalLink, FileText,
-  Filter, Gauge, Globe2, LayoutDashboard, ListFilter, LockKeyhole, MapPin,
+  Filter, Gauge, Globe2, LayoutDashboard, ListFilter, LockKeyhole, LogOut, MapPin,
   Menu, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings,
   Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Store,
   TrendingUp, Users, WalletCards, X, Zap
@@ -615,7 +615,8 @@ function App() {
               </button>) : <p className="menu-empty">No priority notifications.</p>}
             </div>}
           </div>
-          <button className="icon-button" onClick={() => setSettingsOpen(true)} aria-label="Settings"><Settings size={17} /></button>
+          <button className="icon-button" onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Settings"><Settings size={17} /></button>
+          <button className="icon-button logout-topbar-button" onClick={disconnectApi} aria-label="Log out" title="Log out"><LogOut size={17} /></button>
           <button className="create-button" onClick={() => setCreateOpen(true)}><Plus size={16} />Create Alert</button>
         </div>
       </header>
