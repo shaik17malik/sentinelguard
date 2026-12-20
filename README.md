@@ -1,5 +1,17 @@
 # 🛡️ SentinelGuard – Real-Time Banking Fraud Intelligence & Explainable Risk Scoring
 
+## 🚀 Live Demo
+
+**Open the SentinelGuard Executive Risk Dashboard:** [Launch SentinelGuard](https://sentinelguard-command-center.onrender.com/)
+
+**Backend API:** [SentinelGuard API](https://sentinelguard-z8uj.onrender.com/)
+
+**API documentation:** [OpenAPI / Swagger](https://sentinelguard-z8uj.onrender.com/docs)
+
+> The React command center is the primary UI. The FastAPI service provides authentication and fraud APIs. Free-tier services may take a short time to wake up. Use only synthetic demo data; do not enter real banking or customer information.
+
+---
+
 SentinelGuard is an enterprise fraud detection and risk intelligence platform designed for banking transactions. It combines production-grade Machine Learning (Logistic Regression, Random Forest, XGBoost), TreeSHAP feature attribution, rule-based heuristic policy engines, and a multi-page analyst workbench.
 
 ---
