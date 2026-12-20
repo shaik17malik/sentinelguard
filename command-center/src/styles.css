@@ -514,6 +514,11 @@ button:disabled{opacity:.46;cursor:not-allowed}
 .admin-login-form label{display:flex;flex-direction:column;gap:7px;color:#536171;font-size:11px;font-weight:700}
 .admin-login-form input{height:43px;border:1px solid #dfe5eb;border-radius:8px;padding:0 12px;color:#25313e;font-size:12px;outline:none}
 .admin-login-form input:focus{border-color:#ef965c;box-shadow:0 0 0 3px rgba(249,115,22,.1)}
+.password-input-wrap{position:relative;display:flex;align-items:center;width:100%}
+.password-input-wrap input{width:100%;padding-right:46px}
+.password-visibility-button{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:#778493;cursor:pointer}
+.password-visibility-button:hover{background:#f3f6f8;color:#d96b26}
+.password-visibility-button:focus-visible{outline:2px solid #ef965c;outline-offset:1px}
 .admin-login-submit{height:43px;justify-content:center;margin-top:4px}
 .admin-login-note{display:flex;gap:8px;align-items:flex-start;padding:12px;background:#f7f9fb;border-radius:8px;color:#82909e;font-size:9px;line-height:1.5;margin-top:18px}
 .admin-login-note svg{color:#e87932;flex:0 0 auto}
