@@ -5,7 +5,7 @@ import {
   ChevronRight, CircleAlert, Clock3, CreditCard, Download, ExternalLink, FileText,
   Filter, Gauge, Globe2, LayoutDashboard, ListFilter, LockKeyhole, LogOut, MapPin,
   Menu, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings,
-  Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Store,
+  Eye, EyeOff, Shield, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Store,
   TrendingUp, Users, WalletCards, X, Zap
 } from 'lucide-react';
 import {
@@ -589,7 +589,7 @@ function App() {
         {navItems.filter(item => rolePageAccess[accessRole].includes(item.label)).map(item => {
           const Icon = item.icon;
           const itemLabel = item.label === 'Overview'
-            ? (isAdmin ? 'Executive Dashboard' : accessRole === 'analyst' ? 'Analyst Workbench' : 'Monitoring Dashboard')
+            ? (isAdmin ? 'Executive Dashboard' : accessRole === 'analyst' ? 'Analyst Dashboard' : 'Monitoring Dashboard')
             : item.label;
           return <button key={item.label} className={'nav-item ' + (page === item.label ? 'active' : '')}
             onClick={() => setPage(item.label)} title={collapsed ? itemLabel : undefined}>
@@ -708,7 +708,7 @@ function OverviewPage(props: {
   return <>
     <PageHeading
       eyebrow={props.role === 'admin' ? 'ADMINISTRATION / RISK CONTROL' : props.role === 'analyst' ? 'ANALYST / OPERATIONS' : 'VIEWER / MONITORING'}
-      title={props.role === 'admin' ? 'Executive Risk Dashboard' : props.role === 'analyst' ? 'Analyst Workbench' : 'Monitoring Dashboard'}
+      title={props.role === 'admin' ? 'Executive Risk Dashboard' : props.role === 'analyst' ? 'Analyst Dashboard' : 'Monitoring Dashboard'}
       subtitle={props.role === 'admin'
         ? 'Full operational visibility across fraud risk, platform activity and control performance.'
         : props.role === 'analyst'
@@ -967,6 +967,7 @@ function AdminLoginPage() {
   const [selectedRole, setSelectedRole] = useState<'admin' | 'analyst' | 'viewer'>('admin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function signIn(event: React.FormEvent) {
@@ -983,7 +984,7 @@ function AdminLoginPage() {
     } catch (e) { setError(apiErrorMessage(e)); }
     finally { setBusy(false); }
   }
-  return <main className="admin-login-shell"><section className="admin-login-card"><div className="admin-login-brand"><span><Shield size={23}/></span><div><strong>Sentinel Guard</strong><small>SECURE ACCOUNT ACCESS</small></div></div><div className="login-role-tabs" role="tablist" aria-label="Choose account role"><button type="button" role="tab" aria-selected={selectedRole==='admin'} className={selectedRole==='admin'?'active':''} onClick={()=>{setSelectedRole('admin');setError('');}}><Shield size={15}/>Admin</button><button type="button" role="tab" aria-selected={selectedRole==='analyst'} className={selectedRole==='analyst'?'active':''} onClick={()=>{setSelectedRole('analyst');setError('');}}><Search size={15}/>Analyst</button><button type="button" role="tab" aria-selected={selectedRole==='viewer'} className={selectedRole==='viewer'?'active':''} onClick={()=>{setSelectedRole('viewer');setError('');}}><Activity size={15}/>Viewer</button></div><div className="admin-login-heading"><span>WELCOME TO SENTINELGUARD</span><h1>Sign in to your account</h1><p>Admin, Analyst and Viewer users can sign in using their assigned account credentials.</p></div><form onSubmit={signIn} className="admin-login-form"><label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username" required/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" placeholder="Enter your password" required/></label>{error&&<div className="api-error"><AlertTriangle size={14}/>{error}</div>}<button className="create-button admin-login-submit" disabled={busy}>{busy?'Signing in…':'Sign in to SentinelGuard'}</button></form><div className="admin-login-note"><LockKeyhole size={14}/> Access is verified by the SentinelGuard backend. Your dashboard access is determined by your assigned account role.</div><a className="admin-back-link" href="/">← Back to Command Center</a></section></main>;
+  return <main className="admin-login-shell"><section className="admin-login-card"><div className="admin-login-brand"><span><Shield size={23}/></span><div><strong>Sentinel Guard</strong><small>SECURE ACCOUNT ACCESS</small></div></div><div className="login-role-tabs" role="tablist" aria-label="Choose account role"><button type="button" role="tab" aria-selected={selectedRole==='admin'} className={selectedRole==='admin'?'active':''} onClick={()=>{setSelectedRole('admin');setError('');}}><Shield size={15}/>Admin</button><button type="button" role="tab" aria-selected={selectedRole==='analyst'} className={selectedRole==='analyst'?'active':''} onClick={()=>{setSelectedRole('analyst');setError('');}}><Search size={15}/>Analyst</button><button type="button" role="tab" aria-selected={selectedRole==='viewer'} className={selectedRole==='viewer'?'active':''} onClick={()=>{setSelectedRole('viewer');setError('');}}><Activity size={15}/>Viewer</button></div><div className="admin-login-heading"><span>WELCOME TO SENTINELGUARD</span><h1>Sign in to your account</h1><p>Admin, Analyst and Viewer users can sign in using their assigned account credentials.</p></div><form onSubmit={signIn} className="admin-login-form"><label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username" required/></label><label>Password<div className="password-input-wrap"><input type={showPassword ? 'text' : 'password'} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" placeholder="Enter your password" required/><button type="button" className="password-visibility-button" onClick={()=>setShowPassword(value=>!value)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} title={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></div></label>{error&&<div className="api-error"><AlertTriangle size={14}/>{error}</div>}<button className="create-button admin-login-submit" disabled={busy}>{busy?'Signing in…':'Sign in to SentinelGuard'}</button></form><div className="admin-login-note"><LockKeyhole size={14}/> Access is verified by the SentinelGuard backend. Your dashboard access is determined by your assigned account role.</div><a className="admin-back-link" href="/">← Back to Command Center</a></section></main>;
 }
 
 function ProfilePage({name,email,role,connected,onLogout}:{name:string;email:string;role:string;connected:boolean;onLogout:()=>void}) {
