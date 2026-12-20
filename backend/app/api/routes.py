@@ -109,7 +109,7 @@ model_router = APIRouter(prefix="/model", tags=["model"])
 
 
 @model_router.get("/info")
-def model_info():
+def model_info(current=Depends(get_current_user)):
     from backend.app.ml.model_loader import get_active_model, get_all_model_ids
     try:
         artifacts = get_active_model()
@@ -184,6 +184,8 @@ def score_transaction(
     current=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if current["role"] not in ("admin", "analyst"):
+        raise HTTPException(status_code=403, detail="Viewer accounts cannot score transactions")
     svc = get_scoring_service()
     scoring = svc.score_transaction(payload.model_dump())
     txn, sr = _persist_transaction(db, payload, scoring)
@@ -200,6 +202,8 @@ async def batch_score(
     current=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if current["role"] not in ("admin", "analyst"):
+        raise HTTPException(status_code=403, detail="Viewer accounts cannot run batch scoring")
     if not file.filename.endswith(".csv"):
         raise HTTPException(status_code=400, detail="Only CSV files are supported")
     content = await file.read()
@@ -331,6 +335,8 @@ def update_alert(
 ):
     if current["role"] == "viewer":
         raise HTTPException(status_code=403, detail="Viewers cannot update alerts")
+    if current["role"] == "analyst" and update.status and update.status.upper() in ("CARD_FROZEN", "FROZEN"):
+        raise HTTPException(status_code=403, detail="Only administrators can freeze cards")
     svc = get_alert_service()
     alert = svc.update_alert(db, alert_id, update.status, update.assigned_to, current["user_id"], update.note)
     if not alert:
@@ -545,8 +551,8 @@ def create_investigation(
     current=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if current["role"] == "viewer":
-        raise HTTPException(status_code=403, detail="Viewers cannot create investigations")
+    if current["role"] not in ("admin", "analyst"):
+        raise HTTPException(status_code=403, detail="Only administrators and analysts can create investigations")
     alert = db.query(Alert).filter(Alert.id == payload.alert_id).first()
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
@@ -585,6 +591,8 @@ def add_note(
     inv_id: str, note: InvestigationNoteAdd,
     current=Depends(get_current_user), db: Session = Depends(get_db),
 ):
+    if current["role"] not in ("admin", "analyst"):
+        raise HTTPException(status_code=403, detail="Only administrators and analysts can add investigation notes")
     inv = db.query(Investigation).filter(Investigation.id == inv_id).first()
     if not inv:
         raise HTTPException(status_code=404, detail="Investigation not found")
@@ -600,6 +608,8 @@ def update_investigation(
     inv_id: str, update: InvestigationUpdate,
     current=Depends(get_current_user), db: Session = Depends(get_db),
 ):
+    if current["role"] not in ("admin", "analyst"):
+        raise HTTPException(status_code=403, detail="Only administrators and analysts can update investigations")
     inv = db.query(Investigation).filter(Investigation.id == inv_id).first()
     if not inv:
         raise HTTPException(status_code=404, detail="Investigation not found")
@@ -618,6 +628,8 @@ demo_router = APIRouter(prefix="/demo", tags=["demo"])
 
 @demo_router.post("/generate")
 def generate_demo(count: int = Query(5, ge=1, le=20), current=Depends(get_current_user), db: Session = Depends(get_db)):
+    if current["role"] not in ("admin", "analyst"):
+        raise HTTPException(status_code=403, detail="Viewer accounts cannot generate demo transactions")
     from backend.app.core.config import get_settings
     if not get_settings().is_development:
         raise HTTPException(status_code=403, detail="Demo endpoint only available in development mode")
